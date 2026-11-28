@@ -1,5 +1,7 @@
 // Plays the kit, the synth and the metronome through Web Audio. Every sound
 // can be scheduled at an exact time on the audio clock, which keeps loops tight.
+// A Mixer plays into one audio context: the speakers, or an offline render
+// when a loop is exported.
 
 import { PATCHES, type SynthSound } from "../instruments";
 import type { Pad } from "../kit";
@@ -39,82 +41,39 @@ export interface PlayingNote {
   release(at: number): void;
 }
 
-export class AudioEngine {
-  readonly ctx: AudioContext;
-  private readonly out: AudioNode;
-  /** Decoded samples by library id; null when loading failed. */
-  private readonly buffers = new Map<string, AudioBuffer | null>();
-  private readonly loading = new Map<string, Promise<AudioBuffer | null>>();
-  private voices = new Set<Voice>();
-  private readonly live = new LiveTiming();
+/** Decoded samples by library id; null when loading failed. */
+type Buffers = Map<string, AudioBuffer | null>;
 
-  /** `baseUrl` is where the sample files are, ending in a slash. */
-  constructor(private readonly baseUrl: string) {
-    // 0 asks for the smallest audio buffer the device allows.
-    this.ctx = new AudioContext({ latencyHint: 0 });
+/** Plays sounds into one audio context, through a soft clipper. */
+export class Mixer {
+  private readonly out: AudioNode;
+  private readonly voices = new Set<Voice>();
+
+  constructor(
+    readonly ctx: BaseAudioContext,
+    private readonly buffers: Buffers,
+    /** Called for a sample that isn't loaded yet. */
+    private readonly missing: (sampleId: string) => void = () => {},
+  ) {
     // Stacked layers can peak above full scale. A soft clipper rounds those
     // peaks off without the ~6 ms look-ahead delay a compressor adds.
-    const master = this.ctx.createGain();
+    const master = ctx.createGain();
     master.gain.value = MASTER_VOLUME / CLIP_RANGE;
-    const clipper = this.ctx.createWaveShaper();
+    const clipper = ctx.createWaveShaper();
     clipper.curve = softClipCurve(2048, CLIP_RANGE);
     clipper.oversample = "none";
-    master.connect(clipper).connect(this.ctx.destination);
+    master.connect(clipper).connect(ctx.destination);
     this.out = master;
-  }
-
-  /** Seconds between playing a sound and hearing it, as far as the browser knows. */
-  get latency(): number {
-    return (this.ctx.baseLatency || 0) + (this.ctx.outputLatency || 0);
-  }
-
-  /**
-   * Audio-clock time to play a key press or tap made at `pressedAt`
-   * (performance.now() clock): a steady time after it, see LiveTiming.
-   */
-  liveTime(pressedAt?: number): number {
-    const now = this.ctx.currentTime;
-    if (pressedAt === undefined || typeof this.ctx.getOutputTimestamp !== "function") return now;
-    const { contextTime = 0, performanceTime = 0 } = this.ctx.getOutputTimestamp();
-    return this.live.timeFor(pressedAt, now, { contextTime, performanceTime }, this.latency);
-  }
-
-  /** Loads a sample once and keeps it. Resolves to null if it can't be loaded. */
-  load(sampleId: string): Promise<AudioBuffer | null> {
-    const cached = this.loading.get(sampleId);
-    if (cached) return cached;
-    const sample = SAMPLE_BY_ID.get(sampleId);
-    const promise = (async () => {
-      try {
-        if (!sample) throw new Error("unknown sample");
-        const response = await fetch(`${this.baseUrl}${sample.file}`);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const buffer = await this.ctx.decodeAudioData(await response.arrayBuffer());
-        this.buffers.set(sampleId, buffer);
-        return buffer;
-      } catch (error) {
-        console.warn(`Couldn't load sample ${sampleId}`, error);
-        this.buffers.set(sampleId, null);
-        return null;
-      }
-    })();
-    this.loading.set(sampleId, promise);
-    return promise;
-  }
-
-  /** True when a sample was tried and couldn't be loaded. */
-  failed(sampleId: string): boolean {
-    return this.buffers.get(sampleId) === null;
   }
 
   /**
    * Plays a pad's sound now, or at `time` on the audio clock. A sample that
-   * isn't loaded yet starts loading and plays from the next hit.
+   * isn't loaded yet is skipped (and reported as missing).
    */
   playPad(pad: Pad, sound: SoundSettings, { time = this.ctx.currentTime, velocity = 1, live = false }: PlayOptions = {}): void {
     const buffer = this.buffers.get(sound.sample);
     if (!buffer) {
-      if (buffer === undefined) void this.load(sound.sample);
+      if (buffer === undefined) this.missing(sound.sample);
       return;
     }
     if (pad.choke) this.choke(pad.choke, time);
@@ -210,5 +169,97 @@ export class AudioEngine {
       voice.gain.gain.setTargetAtTime(0, time, 0.008);
       for (const source of voice.sources) source.stop(time + 0.05);
     }
+  }
+}
+
+/** The speakers: loads samples, plays through a Mixer, and renders loops offline. */
+export class AudioEngine {
+  readonly ctx: AudioContext;
+  private readonly buffers: Buffers = new Map();
+  private readonly loading = new Map<string, Promise<AudioBuffer | null>>();
+  private readonly mixer: Mixer;
+  private readonly live = new LiveTiming();
+
+  /** `baseUrl` is where the sample files are, ending in a slash. */
+  constructor(private readonly baseUrl: string) {
+    // 0 asks for the smallest audio buffer the device allows.
+    this.ctx = new AudioContext({ latencyHint: 0 });
+    // A sample that isn't loaded yet starts loading and plays from the next hit.
+    this.mixer = new Mixer(this.ctx, this.buffers, (sampleId) => void this.load(sampleId));
+  }
+
+  /** Seconds between playing a sound and hearing it, as far as the browser knows. */
+  get latency(): number {
+    return (this.ctx.baseLatency || 0) + (this.ctx.outputLatency || 0);
+  }
+
+  /**
+   * Audio-clock time to play a key press or tap made at `pressedAt`
+   * (performance.now() clock): a steady time after it, see LiveTiming.
+   */
+  liveTime(pressedAt?: number): number {
+    const now = this.ctx.currentTime;
+    if (pressedAt === undefined || typeof this.ctx.getOutputTimestamp !== "function") return now;
+    const { contextTime = 0, performanceTime = 0 } = this.ctx.getOutputTimestamp();
+    return this.live.timeFor(pressedAt, now, { contextTime, performanceTime }, this.latency);
+  }
+
+  /** Loads a sample once and keeps it. Resolves to null if it can't be loaded. */
+  load(sampleId: string): Promise<AudioBuffer | null> {
+    const cached = this.loading.get(sampleId);
+    if (cached) return cached;
+    const sample = SAMPLE_BY_ID.get(sampleId);
+    const promise = (async () => {
+      try {
+        if (!sample) throw new Error("unknown sample");
+        const response = await fetch(`${this.baseUrl}${sample.file}`);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const buffer = await this.ctx.decodeAudioData(await response.arrayBuffer());
+        this.buffers.set(sampleId, buffer);
+        return buffer;
+      } catch (error) {
+        console.warn(`Couldn't load sample ${sampleId}`, error);
+        this.buffers.set(sampleId, null);
+        return null;
+      }
+    })();
+    this.loading.set(sampleId, promise);
+    return promise;
+  }
+
+  /** True when a sample was tried and couldn't be loaded. */
+  failed(sampleId: string): boolean {
+    return this.buffers.get(sampleId) === null;
+  }
+
+  playPad(pad: Pad, sound: SoundSettings, options?: PlayOptions): void {
+    this.mixer.playPad(pad, sound, options);
+  }
+
+  startNote(sound: SynthSound, note: number, options?: PlayOptions): PlayingNote {
+    return this.mixer.startNote(sound, note, options);
+  }
+
+  playNote(sound: SynthSound, note: number, time: number, duration: number, velocity?: number): void {
+    this.mixer.playNote(sound, note, time, duration, velocity);
+  }
+
+  click(accent: boolean, time: number): void {
+    this.mixer.click(accent, time);
+  }
+
+  cancelAfter(time: number): void {
+    this.mixer.cancelAfter(time);
+  }
+
+  /**
+   * Renders `seconds` of stereo sound offline, with the samples loaded so
+   * far. `book` schedules the sounds on a Mixer of its own, from time 0.
+   */
+  render(seconds: number, book: (mixer: Mixer) => void): Promise<AudioBuffer> {
+    const rate = this.ctx.sampleRate;
+    const ctx = new OfflineAudioContext(2, Math.ceil(seconds * rate), rate);
+    book(new Mixer(ctx, this.buffers));
+    return ctx.startRendering();
   }
 }

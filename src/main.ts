@@ -1,18 +1,22 @@
 import "./style.css";
-import { AudioEngine, type PlayingNote } from "./audio/engine";
+import { AudioEngine, type Mixer, type PlayingNote } from "./audio/engine";
 import { clampOffset, heardTime } from "./audio/latency";
 import { Scheduler } from "./audio/scheduler";
+import { encodeWav, foldTail } from "./audio/wav";
 import { actionForKey, type Action, type Mode } from "./input/keyboard";
 import { cOf, OCTAVES, type SynthSound } from "./instruments";
 import { copyKit, DEFAULT_KIT, type Kit, PAD_BY_CODE, PAD_BY_ID, PAD_ROWS, PADS } from "./kit";
-import { Looper } from "./looper/looper";
+import { type LoopEvent, Looper } from "./looper/looper";
 import { loadKey, loadOffset, saveKey, saveOffset } from "./settings";
 import { cleanSettings } from "./sound";
 import { loadSession, saveSession } from "./storage";
+import { download } from "./ui/dom";
 import type { Param } from "./ui/sound";
 import { View } from "./ui/view";
 
 const SAVE_DELAY_MS = 400;
+/** Seconds rendered past the loop's end for an export, for sounds that ring on. */
+const EXPORT_TAIL = 3;
 
 const looper = new Looper();
 const session = loadSession();
@@ -57,6 +61,7 @@ const view = new View(
       mute: (id) => edit(() => looper.toggleMute(id)),
       solo: (id) => edit(() => looper.toggleSolo(id)),
       remove: (id) => edit(() => looper.deleteLayer(id)),
+      export: () => void exportWav(),
     },
     editor: {
       toggle: (id, pad, step) => edit(() => looper.toggleStep(id, pad, step)),
@@ -129,27 +134,55 @@ function boot(): void {
       looper,
       () => audio.ctx.currentTime,
       (event, time) => {
-        if (event.kind === "click") {
-          audio.click(event.accent, time);
-          return;
+        playEvent(audio, event, time);
+        const delayMs = (time - audio.ctx.currentTime) * 1000;
+        if (event.kind === "pad") view.flash(event.pad, delayMs);
+        if (event.kind === "note" && event.sound === synthSound) {
+          view.flashNote(event.note, delayMs, ((event.length * 60) / looper.bpm) * 1000);
         }
-        if (event.kind === "note") {
-          const duration = (event.length * 60) / looper.bpm;
-          audio.playNote(event.sound, event.note, time, duration, event.velocity);
-          if (event.sound === synthSound) {
-            view.flashNote(event.note, (time - audio.ctx.currentTime) * 1000, duration * 1000);
-          }
-          return;
-        }
-        const pad = PAD_BY_ID.get(event.pad);
-        if (!pad) return;
-        audio.playPad(pad, kit[pad.id], { time, velocity: event.velocity });
-        view.flash(pad.id, (time - audio.ctx.currentTime) * 1000);
       },
     );
     scheduler.start();
     requestAnimationFrame(frame);
   });
+}
+
+/** Plays one of the loop's sounds at `time`, on the speakers or into an export. */
+function playEvent(out: AudioEngine | Mixer, event: LoopEvent, time: number): void {
+  if (event.kind === "click") {
+    out.click(event.accent, time);
+  } else if (event.kind === "note") {
+    out.playNote(event.sound, event.note, time, (event.length * 60) / looper.bpm, event.velocity);
+  } else {
+    const pad = PAD_BY_ID.get(event.pad);
+    if (pad) out.playPad(pad, kit[pad.id], { time, velocity: event.velocity });
+  }
+}
+
+/**
+ * Saves one pass of the loop as it sounds now (muted layers stay silent, no
+ * metronome) as a WAV file. Sounds ringing past the end are folded back onto
+ * the start, so the file loops without a seam.
+ */
+async function exportWav(): Promise<void> {
+  const audio = engine;
+  if (!audio || looper.layerCount === 0) return;
+  const seconds = (looper.loopBeats * 60) / looper.bpm;
+  const name = `keyjam-${looper.bpm}bpm-${looper.bars}bar${looper.bars > 1 ? "s" : ""}.wav`;
+  view.setExporting(true, looper);
+  try {
+    const rendered = await audio.render(seconds + EXPORT_TAIL, (mixer) => {
+      for (const event of looper.loopEvents()) playEvent(mixer, event, (event.beat * 60) / looper.bpm);
+    });
+    const frames = Math.round(seconds * rendered.sampleRate);
+    const channels = [0, 1].map((c) => foldTail(rendered.getChannelData(c), frames));
+    download(new Blob([encodeWav(channels, rendered.sampleRate)], { type: "audio/wav" }), name);
+  } catch (error) {
+    console.error("Couldn't export the loop", error);
+    alert("Sorry, the loop couldn't be saved as a WAV file.");
+  } finally {
+    view.setExporting(false, looper);
+  }
 }
 
 /** Loads the samples the kit uses; pads whose sample fails are greyed out. */

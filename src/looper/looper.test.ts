@@ -437,3 +437,23 @@ describe("notes", () => {
     expect(notes(looper, 8, 16)).toHaveLength(1);
   });
 });
+
+describe("one pass of the loop, for exporting", () => {
+  it("lists the hits and notes of the layers you hear, by beat, without the metronome", () => {
+    const looper = recordingLooper();
+    looper.hit("snare", DOWNBEAT + 2);
+    looper.noteOn("a", "bass", 36, DOWNBEAT + 1);
+    looper.noteOff("a", DOWNBEAT + 1.5);
+    looper.toggleRecord(DOWNBEAT + 3);
+    looper.toggleRecord(DOWNBEAT + 3);
+    looper.hit("kick", DOWNBEAT + 4);
+    looper.toggleRecord(DOWNBEAT + 5);
+    expect(looper.loopEvents()).toEqual([
+      { kind: "note", sound: "bass", note: 36, beat: 1, length: 0.5, velocity: 1 },
+      { kind: "pad", pad: "snare", beat: 2, velocity: 1 },
+      { kind: "pad", pad: "kick", beat: 4, velocity: 1 },
+    ]);
+    looper.toggleMute(looper.layers[1].id);
+    expect(looper.loopEvents().map((e) => e.beat)).toEqual([1, 2]);
+  });
+});

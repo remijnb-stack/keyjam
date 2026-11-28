@@ -25,6 +25,16 @@ export function keysOrTouch(keys: string, touch: string): HTMLElement[] {
   return [h("span", { class: "keys-only" }, keys), h("span", { class: "touch-only" }, touch)];
 }
 
+/** Hands the browser a file to save. */
+export function download(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = h("a", { href: url, download: name });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 /** A button that never takes keyboard focus, so Space and Enter keep their looper meaning. */
 export function button(label: string, title: string, onPress: () => void, className = ""): HTMLButtonElement {
   const el = h("button", { type: "button", title, class: className }, label);
