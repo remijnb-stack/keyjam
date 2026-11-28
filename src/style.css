@@ -13,6 +13,9 @@
   --row-hats: #f2df5b;
   --row-fx: #6fd3c4;
 
+  --bass: #b58cff;
+  --lead: #ff7eb6;
+
   color-scheme: dark;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: var(--text);
@@ -52,6 +55,17 @@ h1 {
 
 .tagline {
   color: var(--muted);
+}
+
+.mode-switch {
+  margin-left: auto;
+  align-self: center;
+}
+
+/* Drum mode shows the pads, piano mode the piano. */
+.app:not(.piano-mode) .piano,
+.app.piano-mode .pads {
+  display: none;
 }
 
 /* Controls */
@@ -579,6 +593,28 @@ kbd {
   overflow: hidden;
 }
 
+.mini .bar {
+  position: absolute;
+  height: 3px;
+  min-width: 3px;
+  margin-top: -1.5px;
+  border-radius: 2px;
+  background: var(--synth);
+}
+
+.mini .bar.sound-bass,
+.piano.sound-bass {
+  --synth: var(--bass);
+}
+
+.mini .bar.sound-lead {
+  --synth: var(--lead);
+}
+
+.layer-card.melody {
+  cursor: default;
+}
+
 .mini .dot {
   position: absolute;
   width: 6px;
@@ -989,4 +1025,124 @@ button.variant.on {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+/* Piano */
+
+.piano {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  --synth: var(--lead);
+}
+
+.piano-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.piano-range {
+  min-width: 84px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.piano-keys {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.piano-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--whites), minmax(0, 1fr));
+  gap: 3px;
+  height: 220px;
+}
+
+.piano-key {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 2px;
+  padding-bottom: 8px;
+  border-radius: 0 0 8px 8px;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.piano-key.white {
+  background: #d9dbe3;
+  color: #4a4f5c;
+}
+
+/* A black key sits on the line after the `--at`-th white key. */
+.piano-key.black {
+  position: absolute;
+  top: 0;
+  left: calc(100% * var(--at) / var(--whites));
+  width: calc(100% / var(--whites) * 0.62);
+  height: 60%;
+  transform: translateX(-50%);
+  z-index: 1;
+  background: #23262f;
+  border: 1px solid #0b0c10;
+  color: #9aa0b0;
+}
+
+.piano-key .letter {
+  font-weight: 600;
+}
+
+.piano-key.lit.white {
+  background: color-mix(in srgb, var(--synth) 45%, #d9dbe3);
+}
+
+.piano-key.lit.black {
+  background: color-mix(in srgb, var(--synth) 55%, #23262f);
+}
+
+.piano-key.down.white {
+  background: var(--synth);
+  color: #0b0c10;
+}
+
+.piano-key.down.black {
+  background: var(--synth);
+  color: #0b0c10;
+}
+
+/* On a phone the piano fills the space under the controls, two rows high. */
+.stage .piano {
+  flex: 1;
+  min-height: 0;
+}
+
+.stage .piano-keys {
+  flex: 1;
+  min-height: 0;
+}
+
+.stage .piano-row {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.stage .piano-bar button {
+  min-height: 40px;
+}
+
+.stage .piano-bar button.small {
+  width: 44px;
 }

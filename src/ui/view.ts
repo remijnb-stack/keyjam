@@ -1,16 +1,17 @@
-// The screen: transport bar, beat display, the 4x4 pads, the Layers side
-// bar, the layer editor and the key help. Built once; `render` runs every
+// The screen: transport bar, beat display, the 4x4 pads or the piano, the
+// Layers side bar, the layer editor and the key help. Built once; `render` runs every
 // animation frame and only touches what changed. On a phone held upright the
 // play controls, beat display and pads fill the screen, and the rest is below.
 
 import { HIGH_LATENCY, MAX_OFFSET_MS, MIN_OFFSET_MS } from "../audio/latency";
-import type { Action } from "../input/keyboard";
+import type { Action, Mode } from "../input/keyboard";
 import type { Kit, Pad } from "../kit";
 import { SAMPLE_BY_ID, variantLabel } from "../library";
 import { LOOP_BAR_OPTIONS, type LoopBars, type Looper, BEATS_PER_BAR, MAX_BPM, MIN_BPM } from "../looper/looper";
 import { button, h, keysOrTouch, setText } from "./dom";
 import { Editor, type EditorHandlers } from "./editor";
 import { type LayerHandlers, LayersPanel } from "./layers";
+import { Piano, type PianoHandlers } from "./piano";
 import { type SoundHandlers, SoundPanel } from "./sound";
 
 /** Screens this narrow get the phone layout. */
@@ -29,6 +30,7 @@ interface Parts {
   clear: HTMLElement;
   timeline: HTMLElement;
   pads: HTMLElement;
+  piano: HTMLElement;
   side: HTMLElement;
   help: HTMLElement;
   audio: HTMLElement;
@@ -46,6 +48,9 @@ export interface ViewHandlers {
   /** Selects a pad to change its sound (Shift+key, clicking its name, or its ✎ on a touch screen). */
   select(padId: string): void;
   sound: SoundHandlers;
+  /** Drums or piano (Tab, or the switch at the top). */
+  mode(mode: Mode): void;
+  piano: PianoHandlers;
 }
 
 export class View {
@@ -72,6 +77,8 @@ export class View {
   private readonly offsetInput: HTMLInputElement;
   private readonly offsetValue: HTMLElement;
   private readonly parts: Parts;
+  private readonly modeButtons = new Map<Mode, HTMLButtonElement>();
+  readonly piano: Piano;
 
   constructor(
     root: HTMLElement,
@@ -159,6 +166,8 @@ export class View {
       ["Esc", "close editor / clear all"],
       ["M", "metronome"],
       ["↑ ↓", "tempo (Shift: ±10)"],
+      ["Tab", "drums / piano"],
+      ["Z X", "octave (piano)"],
     ];
     const help = h(
       "ul",
@@ -210,9 +219,26 @@ export class View {
     // On a click, not a press: on touch screens only the end of a tap allows sound to start.
     this.overlay.addEventListener("click", () => handlers.start());
 
+    this.piano = new Piano(handlers.piano);
+    const modeSwitch = h("div", { class: "group segmented mode-switch", "aria-label": "Drums or piano" });
+    for (const [mode, label] of [
+      ["drums", "Drums"],
+      ["piano", "Piano"],
+    ] as const) {
+      const el = button(label, "Drums or piano (Tab)", () => handlers.mode(mode));
+      this.modeButtons.set(mode, el);
+      modeSwitch.append(el);
+    }
+
     this.parts = {
       main: h("main", { class: "app" }),
-      header: h("header", {}, h("h1", {}, "keyjam"), h("span", { class: "tagline keys-only" }, "drums on your keyboard")),
+      header: h(
+        "header",
+        {},
+        h("h1", {}, "keyjam"),
+        h("span", { class: "tagline keys-only" }, "drums and synth on your keyboard"),
+        modeSwitch,
+      ),
       controls: h("section", { class: "controls" }),
       tempo,
       bars: barsGroup,
@@ -222,6 +248,7 @@ export class View {
       clear,
       timeline: h("section", { class: "timeline" }, h("div", { class: "timeline-info" }, this.status, this.layerCount), this.beats),
       pads: grid,
+      piano: this.piano.el,
       side: h("div", { class: "side" }, this.soundPanel.el, this.panel.el),
       help,
       audio,
@@ -236,13 +263,14 @@ export class View {
   private place(phone: boolean): void {
     const p = this.parts;
     p.main.classList.toggle("phone", phone);
+    this.piano.layout(phone);
     if (phone) {
       // The play controls, beat display and pads fill the screen; the rest is below.
       p.toggles.replaceChildren(this.metronomeButton);
       p.transport.replaceChildren(this.recordButton, this.playButton, p.undo);
       p.controls.replaceChildren(p.tempo, p.toggles, p.transport);
       p.main.replaceChildren(
-        h("div", { class: "stage" }, p.header, p.controls, p.timeline, p.pads),
+        h("div", { class: "stage" }, p.header, p.controls, p.timeline, p.pads, p.piano),
         h("section", { class: "more" }, p.bars, this.quantizeButton, p.clear),
         p.side,
         this.editor.el,
@@ -256,12 +284,18 @@ export class View {
       p.main.replaceChildren(
         p.header,
         p.controls,
-        h("div", { class: "workspace" }, h("div", { class: "play-area" }, p.timeline, p.pads), p.side),
+        h("div", { class: "workspace" }, h("div", { class: "play-area" }, p.timeline, p.pads, p.piano), p.side),
         this.editor.el,
         p.help,
         p.audio,
       );
     }
+  }
+
+  /** Shows the pads or the piano. */
+  setMode(mode: Mode): void {
+    for (const [m, el] of this.modeButtons) el.classList.toggle("on", m === mode);
+    this.parts.main.classList.toggle("piano-mode", mode === "piano");
   }
 
   get editorOpen(): boolean {
@@ -330,10 +364,26 @@ export class View {
     this.flashTimers.add(timer);
   }
 
+  /** Lights a note on the piano while the loop plays it, from `delayMs` for `durationMs`. */
+  flashNote(note: number, delayMs: number, durationMs: number): void {
+    const after = (ms: number, run: () => void) => {
+      const timer = window.setTimeout(() => {
+        this.flashTimers.delete(timer);
+        run();
+      }, Math.max(0, ms));
+      this.flashTimers.add(timer);
+    };
+    after(delayMs, () => {
+      this.piano.light(note, true);
+      after(durationMs, () => this.piano.light(note, false));
+    });
+  }
+
   /** Drops flashes booked for loop sounds that were cancelled. */
   cancelFlashes(): void {
     for (const timer of this.flashTimers) clearTimeout(timer);
     this.flashTimers.clear();
+    this.piano.clearLights();
   }
 
   /** Shows the latency the browser reports (seconds) and the player's offset (ms). */

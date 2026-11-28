@@ -1,22 +1,42 @@
-// Plays the kit and the metronome through Web Audio. Every sound can be
-// scheduled at an exact time on the audio clock, which keeps loops tight.
+// Plays the kit, the synth and the metronome through Web Audio. Every sound
+// can be scheduled at an exact time on the audio clock, which keeps loops tight.
 
+import { PATCHES, type SynthSound } from "../instruments";
 import type { Pad } from "../kit";
 import { SAMPLE_BY_ID } from "../library";
 import { cutoffHz, lengthEnvelope, playbackRate, type SoundSettings } from "../sound";
 import { LiveTiming } from "./liveTiming";
 import { softClipCurve } from "./softClip";
+import { releaseSynth, startSynth } from "./synth";
 
 const MASTER_VOLUME = 0.8;
 /** The clipper handles peaks up to this many times full scale. */
 const CLIP_RANGE = 2;
 
 interface Voice {
-  source: AudioScheduledSourceNode;
+  sources: AudioScheduledSourceNode[];
+  /** Every node, disconnected once the sound has ended. */
+  nodes: AudioNode[];
+  /** The sound's volume, for choking. */
   gain: GainNode;
-  filter?: BiquadFilterNode;
   start: number;
   choke?: string;
+  /** Played with a key or tap: never cancelled along with the loop's booked sounds. */
+  live: boolean;
+}
+
+export interface PlayOptions {
+  /** Audio-clock time to start; now when left out. */
+  time?: number;
+  /** 0..1 of the sound's volume. */
+  velocity?: number;
+  /** Played with a key or tap, not booked by the loop. */
+  live?: boolean;
+}
+
+/** A synth note that sounds until it is released. */
+export interface PlayingNote {
+  release(at: number): void;
 }
 
 export class AudioEngine {
@@ -88,11 +108,10 @@ export class AudioEngine {
   }
 
   /**
-   * Plays a pad's sound now, or at `time` on the audio clock, at `velocity`
-   * (0..1) of its volume. A sample that isn't loaded yet starts loading and
-   * plays from the next hit.
+   * Plays a pad's sound now, or at `time` on the audio clock. A sample that
+   * isn't loaded yet starts loading and plays from the next hit.
    */
-  playPad(pad: Pad, sound: SoundSettings, time = this.ctx.currentTime, velocity = 1): void {
+  playPad(pad: Pad, sound: SoundSettings, { time = this.ctx.currentTime, velocity = 1, live = false }: PlayOptions = {}): void {
     const buffer = this.buffers.get(sound.sample);
     if (!buffer) {
       if (buffer === undefined) void this.load(sound.sample);
@@ -124,8 +143,30 @@ export class AudioEngine {
       source.connect(gain);
     }
     gain.connect(this.out);
-    this.start({ source, gain, filter, start: time, choke: pad.choke });
+    source.start(time);
     if (envelope) source.stop(time + envelope.stopAt + 0.01);
+    const nodes: AudioNode[] = filter ? [source, filter, gain] : [source, gain];
+    this.track({ sources: [source], nodes, gain, start: time, choke: pad.choke, live });
+  }
+
+  /** Starts a synth note; it sounds until it is released. */
+  startNote(sound: SynthSound, note: number, { time = this.ctx.currentTime, velocity = 1, live = false }: PlayOptions = {}): PlayingNote {
+    const patch = PATCHES[sound];
+    const nodes = startSynth(this.ctx, this.out, patch, note, time, velocity);
+    this.track({ sources: nodes.sources, nodes: nodes.all, gain: nodes.envelope, start: time, live });
+    let released = false;
+    return {
+      release: (at) => {
+        if (released) return;
+        released = true;
+        releaseSynth(nodes, patch, Math.max(at, time));
+      },
+    };
+  }
+
+  /** A synth note of a known length (seconds), as the loop plays it. */
+  playNote(sound: SynthSound, note: number, time: number, duration: number, velocity = 1): void {
+    this.startNote(sound, note, { time, velocity }).release(time + duration);
   }
 
   /** A short metronome blip; higher on the first beat of a bar. */
@@ -137,28 +178,27 @@ export class AudioEngine {
     gain.gain.linearRampToValueAtTime(accent ? 0.35 : 0.22, time + 0.002);
     gain.gain.exponentialRampToValueAtTime(0.001, time + 0.05);
     osc.connect(gain).connect(this.out);
-    this.start({ source: osc, gain, start: time });
+    osc.start(time);
     osc.stop(time + 0.06);
+    this.track({ sources: [osc], nodes: [osc, gain], gain, start: time, live: false });
   }
 
-  /** Cancels sounds scheduled after `time` that haven't started yet. */
+  /** Cancels the loop's sounds booked after `time` that haven't started yet. */
   cancelAfter(time: number): void {
     for (const voice of this.voices) {
-      if (voice.start > time) {
-        voice.source.stop();
+      if (voice.start > time && !voice.live) {
+        for (const source of voice.sources) source.stop();
         this.voices.delete(voice);
       }
     }
   }
 
-  private start(voice: Voice): void {
-    voice.source.onended = () => {
-      voice.source.disconnect();
-      voice.filter?.disconnect();
-      voice.gain.disconnect();
+  /** Keeps a started sound until it ends, then disconnects it. */
+  private track(voice: Voice): void {
+    voice.sources[0].onended = () => {
+      for (const node of voice.nodes) node.disconnect();
       this.voices.delete(voice);
     };
-    voice.source.start(voice.start);
     this.voices.add(voice);
   }
 
@@ -168,7 +208,7 @@ export class AudioEngine {
       if (voice.choke !== group || voice.start >= time) continue;
       voice.gain.gain.cancelScheduledValues(time);
       voice.gain.gain.setTargetAtTime(0, time, 0.008);
-      voice.source.stop(time + 0.05);
+      for (const source of voice.sources) source.stop(time + 0.05);
     }
   }
 }
