@@ -99,7 +99,8 @@ each merged when its checks pass.
       dimmed but playable. Starts in A minor pentatonic; remembered in the browser
 
 **Export (v2c)**
-- [ ] Export a loop as WAV
+- [x] Export a loop as WAV: one pass as you hear it (no metronome), with
+      ringing sounds folded back onto the start so it loops without a seam
 
 **Later**
 - [ ] Edit notes in a piano roll: add, move, make longer or shorter

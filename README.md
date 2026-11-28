@@ -110,6 +110,14 @@ sound tight even when your timing isn't. Turn it off to keep your exact timing.
 Your kit and your last loop (layers, hit volumes, mute and solo, tempo, loop
 length) are saved in this browser, so they're still there after a reload.
 
+## Saving a loop as a file
+
+**⤓ WAV** in the **Layers** side bar saves one pass of the loop as a WAV
+file, as you hear it: muted layers stay silent and the metronome is left out.
+Sounds that ring past the end (a cymbal, a long note) are folded back onto
+the start, so the file loops without a seam in other music software. On a
+phone the file goes to your downloads.
+
 ## Latency
 
 Sound reaches your ears a little after you press a key. The number at the

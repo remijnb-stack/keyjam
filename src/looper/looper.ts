@@ -410,6 +410,18 @@ export class Looper {
 
   // Playback
 
+  /** One pass of the loop as it sounds now (audible layers, no metronome), sorted by beat: for exporting. */
+  loopEvents(): LoopEvent[] {
+    const playing = this.layerList.filter((layer) => this.audible(layer));
+    const events: LoopEvent[] = [
+      ...playing.flatMap((l) => l.hits.map(({ pad, beat, velocity }) => ({ kind: "pad" as const, pad, beat, velocity }))),
+      ...playing.flatMap((l) =>
+        l.notes.map(({ sound, note, beat, length, velocity }) => ({ kind: "note" as const, sound, note, beat, length, velocity })),
+      ),
+    ];
+    return events.sort((a, b) => a.beat - b.beat);
+  }
+
   /** Everything that should sound in the beat range [from, to), sorted by beat. */
   eventsBetween(from: number, to: number): LoopEvent[] {
     const events: LoopEvent[] = [];

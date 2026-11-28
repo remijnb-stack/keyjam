@@ -1,6 +1,6 @@
 // The Layers side bar: a card per layer with a mini timeline of its hits and
 // notes, and mute, solo and delete buttons. Clicking a card with drum hits
-// opens it in the editor.
+// opens it in the editor. The WAV button exports the loop.
 
 import { PAD_BY_ID, type PadRow } from "../kit";
 import type { Looper, Recording } from "../looper/looper";
@@ -11,6 +11,8 @@ export interface LayerHandlers {
   solo(id: number): void;
   remove(id: number): void;
   open(id: number): void;
+  /** Export the loop as a WAV file. */
+  export(): void;
 }
 
 /** Lanes in the mini timeline, top to bottom, matching the pad rows. */
@@ -56,15 +58,18 @@ export class LayersPanel {
   readonly el: HTMLElement;
   private readonly list: HTMLElement;
   private readonly count: HTMLElement;
+  private readonly exportButton: HTMLButtonElement;
+  private exporting = false;
   private playheads: HTMLElement[] = [];
 
   constructor(private readonly handlers: LayerHandlers) {
     this.count = h("span", { class: "count" });
     this.list = h("div", { class: "layer-list" });
+    this.exportButton = button("⤓ WAV", "Save one pass of the loop as a WAV file", () => handlers.export(), "small-text");
     this.el = h(
       "aside",
       { class: "layers-panel", "aria-label": "Layers" },
-      h("h2", {}, "Layers ", this.count),
+      h("div", { class: "layers-head" }, h("h2", {}, "Layers ", this.count), this.exportButton),
       this.list,
     );
   }
@@ -124,7 +129,15 @@ export class LayersPanel {
       cards.push(h("p", { class: "empty" }, ...hint));
     }
     this.count.textContent = looper.layerCount > 0 ? String(looper.layerCount) : "";
+    this.exportButton.disabled = this.exporting || looper.layerCount === 0;
     this.list.replaceChildren(...cards);
+  }
+
+  /** Shows that an export is being made; the button is off meanwhile. */
+  setExporting(busy: boolean, looper: Looper): void {
+    this.exporting = busy;
+    this.exportButton.textContent = busy ? "Saving…" : "⤓ WAV";
+    this.exportButton.disabled = busy || looper.layerCount === 0;
   }
 
   /** Moves the playheads; `fraction` is the position in the loop (0..1), or null when stopped. */

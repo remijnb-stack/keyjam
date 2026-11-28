@@ -307,6 +307,10 @@ export class View {
     this.onLayersChanged();
   }
 
+  setExporting(busy: boolean, looper: Looper): void {
+    this.panel.setExporting(busy, looper);
+  }
+
   /** Redraws the side bar and the editor. Call after anything about the layers changed. */
   updateLayers(looper: Looper): void {
     this.editor.update(looper);

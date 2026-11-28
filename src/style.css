@@ -510,6 +510,13 @@ kbd {
   gap: 6px;
 }
 
+.layers-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .layers-panel .count {
   color: var(--muted);
   font-weight: 400;
