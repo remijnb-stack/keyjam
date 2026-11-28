@@ -38,6 +38,11 @@ A note sounds while you hold its key, and you can play chords. Pick **Bass**
 or **Lead** above the piano; each keeps its own octave. You can also play the
 piano with the mouse, and slide from key to key.
 
+Pick a root note and a scale (major, minor or minor pentatonic) above the
+piano. Keys in the scale are bright and the root is yellow; the other keys
+are dimmed but still play. It starts in A minor pentatonic, where any keys
+you press sound good together. Your choice is remembered in this browser.
+
 Notes you play while recording go into the layer, with how long you held
 them, and quantize also snaps their length to 1/16 notes. A layer can hold
 drums and notes together: switch with `Tab` while recording.

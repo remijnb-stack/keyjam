@@ -6,7 +6,7 @@ import { actionForKey, type Action, type Mode } from "./input/keyboard";
 import { cOf, OCTAVES, type SynthSound } from "./instruments";
 import { copyKit, DEFAULT_KIT, type Kit, PAD_BY_CODE, PAD_BY_ID, PAD_ROWS, PADS } from "./kit";
 import { Looper } from "./looper/looper";
-import { loadOffset, saveOffset } from "./settings";
+import { loadKey, loadOffset, saveKey, saveOffset } from "./settings";
 import { cleanSettings } from "./sound";
 import { loadSession, saveSession } from "./storage";
 import type { Param } from "./ui/sound";
@@ -30,6 +30,8 @@ let mode: Mode = "drums";
 /** The sound the piano plays, and the octave of its lowest C for each sound. */
 let synthSound: SynthSound = "lead";
 const octaves: Record<SynthSound, number> = { bass: OCTAVES.bass.start, lead: OCTAVES.lead.start };
+/** The piano's root note and scale, remembered in this browser. */
+let musicalKey = loadKey();
 /** Synth notes held down now, by key or finger. */
 const held = new Map<string, { playing: PlayingNote; offset: number }>();
 
@@ -81,6 +83,11 @@ const view = new View(
         synthSound = sound;
         showPiano();
       },
+      key: (key) => {
+        musicalKey = key;
+        saveKey(key);
+        view.piano.showKey(key);
+      },
     },
   },
   () => view.updateLayers(looper),
@@ -89,6 +96,7 @@ view.updateLayers(looper);
 view.showKit(kit, selectedPad);
 view.setMode(mode);
 showPiano();
+view.piano.showKey(musicalKey);
 
 // Saving: the kit and the loop are saved shortly after each change, and when the page goes away.
 

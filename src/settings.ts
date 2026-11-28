@@ -2,8 +2,37 @@
 // windows, blocked site data), so every read and write fails softly.
 
 import { clampOffset } from "./audio/latency";
+import { DEFAULT_KEY, SCALE_BY_ID, type ScaleId } from "./scales";
 
 const OFFSET_KEY = "keyjam.latencyOffsetMs";
+const KEY_KEY = "keyjam.key";
+
+/** The piano's root note (0 = C .. 11 = B) and scale. */
+export interface MusicalKey {
+  root: number;
+  scale: ScaleId;
+}
+
+export function loadKey(): MusicalKey {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(KEY_KEY) ?? "null");
+    if (typeof saved !== "object" || saved === null) return { ...DEFAULT_KEY };
+    const { root, scale } = saved as Record<string, unknown>;
+    const validRoot = typeof root === "number" && Number.isInteger(root) && root >= 0 && root < 12;
+    const validScale = typeof scale === "string" && SCALE_BY_ID.has(scale as ScaleId);
+    return { root: validRoot ? root : DEFAULT_KEY.root, scale: validScale ? (scale as ScaleId) : DEFAULT_KEY.scale };
+  } catch {
+    return { ...DEFAULT_KEY };
+  }
+}
+
+export function saveKey(key: MusicalKey): void {
+  try {
+    localStorage.setItem(KEY_KEY, JSON.stringify(key));
+  } catch {
+    // Not saved; the key still applies until the page reloads.
+  }
+}
 
 export function loadOffset(): number {
   try {

@@ -2,9 +2,13 @@
 // at once, and sliding from key to key), the octave and the synth sound.
 // On a computer it is one row from C to the E an octave up, with the key
 // letters to play it; on a phone two rows of one octave, the low one below.
+// Keys in the chosen scale are bright, its root has its own color, and the
+// other keys are dimmed but still play.
 
 import { cOf, isBlack, noteName, OCTAVES, SYNTH_SOUNDS, type SynthSound } from "../instruments";
 import { PIANO_KEYS } from "../input/keyboard";
+import { placeInKey, ROOTS, SCALES, type ScaleId } from "../scales";
+import type { MusicalKey } from "../settings";
 import { button, h, setText } from "./dom";
 
 export interface PianoHandlers {
@@ -13,6 +17,7 @@ export interface PianoHandlers {
   release(id: string, at: number): void;
   octave(delta: number): void;
   sound(sound: SynthSound): void;
+  key(key: MusicalKey): void;
 }
 
 /** Rows of keys, top row first, as [first, last] semitones above the lowest C. */
@@ -42,6 +47,9 @@ export class Piano {
   private lowest = cOf(OCTAVES.lead.start);
   private sound: SynthSound = "lead";
   private octave = OCTAVES.lead.start;
+  private readonly rootSelect: HTMLSelectElement;
+  private readonly scaleSelect: HTMLSelectElement;
+  private key: MusicalKey = { root: 0, scale: "major" };
 
   constructor(private readonly handlers: PianoHandlers) {
     this.range = h("span", { class: "piano-range" });
@@ -53,11 +61,29 @@ export class Piano {
       this.soundButtons.set(id, el);
       sounds.append(el);
     }
+    const roots = ROOTS.map((name, i) => h("option", { value: String(i) }, name));
+    this.rootSelect = h("select", { "aria-label": "Root note", title: "Root note" }, ...roots);
+    const scales = SCALES.map((scale) => h("option", { value: scale.id }, scale.name));
+    this.scaleSelect = h("select", { "aria-label": "Scale", title: "Scale" }, ...scales);
+    for (const select of [this.rootSelect, this.scaleSelect]) {
+      // Keep keyboard focus off the menus, so Space and the arrows keep their looper meaning.
+      select.tabIndex = -1;
+      select.addEventListener("change", () => {
+        handlers.key({ root: Number(this.rootSelect.value), scale: this.scaleSelect.value as ScaleId });
+        select.blur();
+      });
+    }
     this.keyArea = h("div", { class: "piano-keys" });
     this.el = h(
       "section",
       { class: "piano", "aria-label": "Piano" },
-      h("div", { class: "piano-bar" }, h("div", { class: "group" }, this.octaveDown, this.range, this.octaveUp), sounds),
+      h(
+        "div",
+        { class: "piano-bar" },
+        h("div", { class: "group" }, this.octaveDown, this.range, this.octaveUp),
+        sounds,
+        h("div", { class: "group scale-pick" }, this.rootSelect, this.scaleSelect),
+      ),
       this.keyArea,
     );
 
@@ -96,6 +122,14 @@ export class Piano {
         if (label) setText(label, name % 12 === 0 ? noteName(name) : "");
       }
     }
+    this.paint();
+  }
+
+  /** Shows which keys are in the scale, and the root. */
+  showKey(key: MusicalKey): void {
+    this.key = key;
+    this.rootSelect.value = String(key.root);
+    this.scaleSelect.value = key.scale;
     this.paint();
   }
 
@@ -153,9 +187,12 @@ export class Piano {
     for (const [offset, els] of this.keys) {
       const down = (this.down.get(offset) ?? 0) > 0;
       const lit = (this.lit.get(this.lowest + offset) ?? 0) > 0;
+      const place = placeInKey(this.lowest + offset, this.key.root, this.key.scale);
       for (const el of els) {
         el.classList.toggle("down", down);
         el.classList.toggle("lit", lit);
+        el.classList.toggle("root", place === "root");
+        el.classList.toggle("out", place === "out");
       }
     }
   }

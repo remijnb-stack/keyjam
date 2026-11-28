@@ -15,6 +15,7 @@
 
   --bass: #b58cff;
   --lead: #ff7eb6;
+  --root: #ffc857;
 
   color-scheme: dark;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -100,6 +101,17 @@ button {
   button:hover:not(:disabled) {
     border-color: var(--muted);
   }
+}
+
+select {
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--text);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 8px;
+  cursor: pointer;
 }
 
 button:disabled {
@@ -1082,7 +1094,7 @@ button.variant.on {
 }
 
 .piano-key.white {
-  background: #d9dbe3;
+  background: #e4e6ec;
   color: #4a4f5c;
 }
 
@@ -1095,9 +1107,29 @@ button.variant.on {
   height: 60%;
   transform: translateX(-50%);
   z-index: 1;
-  background: #23262f;
+  background: #2c303b;
   border: 1px solid #0b0c10;
-  color: #9aa0b0;
+  color: #b4b9c6;
+}
+
+/* Keys outside the scale are dimmed; the root has its own color. */
+.piano-key.white.out {
+  background: #8d919c;
+  color: #3a3e48;
+}
+
+.piano-key.black.out {
+  background: #121318;
+  color: #5b606d;
+}
+
+.piano-key.white.root {
+  background: color-mix(in srgb, var(--root) 60%, #e4e6ec);
+}
+
+.piano-key.black.root {
+  background: color-mix(in srgb, var(--root) 55%, #2c303b);
+  color: #0b0c10;
 }
 
 .piano-key .letter {
@@ -1145,4 +1177,8 @@ button.variant.on {
 
 .stage .piano-bar button.small {
   width: 44px;
+}
+
+.stage .piano-bar select {
+  min-height: 40px;
 }
