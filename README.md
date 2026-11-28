@@ -1,6 +1,6 @@
 # keyjam
 
-Play drums on your computer keyboard, and loop them.
+Play drums and synth on your computer keyboard, and loop them.
 
 keyjam is a small music toy to find out whether making beats is fun, before
 spending money on software or gear. It runs in the browser (Chrome or Edge),
@@ -22,12 +22,36 @@ Press any key to start, then play the pads:
 The grid works like the 4×4 pads on a pad controller. The closed hat cuts off
 the open hat, as on a real drum machine.
 
+## Piano
+
+Press `Tab` (or **Piano** at the top) to switch from the pads to a piano;
+`Tab` again goes back to drums. The middle rows of the keyboard are the piano
+keys, as in GarageBand's Musical Typing:
+
+| Keys | Notes |
+| --- | --- |
+| `A` `S` `D` `F` `G` `H` `J` `K` `L` `;` | white keys, C up to the E an octave higher |
+| `W` `E` `T` `Y` `U` `O` `P` | black keys |
+| `Z` `X` | octave down / up |
+
+A note sounds while you hold its key, and you can play chords. Pick **Bass**
+or **Lead** above the piano; each keeps its own octave. You can also play the
+piano with the mouse, and slide from key to key.
+
+Notes you play while recording go into the layer, with how long you held
+them, and quantize also snaps their length to 1/16 notes. A layer can hold
+drums and notes together: switch with `Tab` while recording.
+
 ## On a phone
 
 Hold the phone upright and tap to start. Tempo, metronome, **Rec**, **Play**
 and **Undo** are on top and the pads fill the rest of the screen; tap a pad
 anywhere to play it. Loop length, quantize, **Clear** and the side bar are
 below the pads. Tap **✎** on a pad to change its sound.
+
+**Piano** at the top swaps the pads for two rows of piano keys, the low
+octave below. Play with several fingers, or slide along the keys; ◀ ▶ move
+the octave.
 
 Made for Chrome on Android; other phones may work too.
 
@@ -66,6 +90,9 @@ The loop is 1, 2 or 4 bars long; pick the length before you record.
 The **Layers** side bar shows a card per layer with its hits on a mini
 timeline. **M** mutes a layer, **S** solos it (only soloed layers play),
 **✕** deletes it. Changes are heard at once.
+
+Notes show as short bars on a card; they can't be edited yet, so a card with
+only notes doesn't open the editor.
 
 Click a card to open the layer in the editor below the pads: a row per pad
 and a column per 1/16 note. Click an empty cell to add a hit, click a hit to
@@ -108,9 +135,11 @@ Vite + TypeScript, no framework. Sound runs on the Web Audio API.
   and corrects recorded hits for latency (`latency.ts`).
 - `src/input/keyboard.ts` maps keys to actions; `src/kit.ts` defines the pads and the
   default kit, `src/library.ts` the samples, `src/sound.ts` a pad's sound settings.
+- `src/instruments.ts` has the notes and the synth sounds; `src/audio/synth.ts` plays
+  a synth note, `src/audio/liveTiming.ts` keeps live playing evenly timed.
 - `src/storage.ts` saves the kit and loop in the browser and checks what it reads back.
 - `src/ui/view.ts` draws the screen; `sound.ts` and `layers.ts` are the side bar,
-  `editor.ts` the grid.
+  `editor.ts` the grid, `piano.ts` the piano.
 
 Merging to `main` publishes the site to GitHub Pages. Plans are in
 [`docs/ROADMAP.md`](docs/ROADMAP.md).

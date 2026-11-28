@@ -76,13 +76,33 @@ this order; each is tested on the live site after merging.
 
 ## v2: melody
 
-- [ ] `Tab` switches between drum mode and piano mode
-- [ ] Piano keys: `A S D F G H J K` white, `W E T Y U O P` black, `Z`/`X` octave down/up
-- [ ] Simple synth with two sounds: bass and lead. A note sounds while the key is held
+For the computer and the phone alike. Three pull requests, in this order,
+each merged when its checks pass.
+
+**Piano and synth (v2a)**
+- [x] `Tab`, or a Drums | Piano switch at the top, swaps the pads for a piano
+- [x] Piano keys as in Musical Typing: `A S D F G H J K L ;` white,
+      `W E T Y U O P` black, `Z`/`X` octave down/up
+- [x] On a phone: two rows of one octave, the low one below; ◀ ▶ for the
+      octave. Several fingers at once, and sliding from key to key
+- [x] Simple synth with two sounds, bass and lead, each with its own octave.
+      A note sounds while the key is held; chords work
+- [x] Notes are recorded into layers with their length (quantized to 1/16
+      with quantize on), saved, and shown on the layer cards; the piano
+      lights up the notes the loop plays
+- [x] Live keys and taps sound a steady time after the press, so timing
+      feels even (also for the pads)
+
+**Scales (v2b)**
 - [ ] Choose a root note and scale (major, minor, minor pentatonic). Keys in
       the scale light up on screen, the root in its own color; others are
       dimmed but playable
+
+**Export (v2c)**
 - [ ] Export a loop as WAV
+
+**Later**
+- [ ] Edit notes in a piano roll: add, move, make longer or shorter
 
 ## v3: RGB keyboard
 

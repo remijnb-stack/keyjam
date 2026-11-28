@@ -357,3 +357,83 @@ describe("undo (Ctrl+Z)", () => {
     expect(looper.canUndo).toBe(false);
   });
 });
+
+describe("notes", () => {
+  const notes = (looper: Looper, from: number, to: number) =>
+    looper.eventsBetween(from, to).filter((e) => e.kind === "note");
+
+  it("records a note from pressing the key to letting go, and plays it back from the next cycle", () => {
+    const looper = recordingLooper();
+    looper.noteOn("key:KeyA", "lead", 60, DOWNBEAT + 1.02);
+    looper.noteOff("key:KeyA", DOWNBEAT + 2.48);
+    expect(notes(looper, 0, 8)).toEqual([]); // already heard live
+    expect(notes(looper, 8, 16)).toEqual([{ kind: "note", sound: "lead", note: 60, beat: 9, length: 1.5, velocity: 1 }]);
+  });
+
+  it("keeps the exact start and length when quantize is off, with a shortest length", () => {
+    const looper = recordingLooper();
+    looper.quantize = false;
+    looper.noteOn("a", "bass", 36, DOWNBEAT + 1.1);
+    looper.noteOff("a", DOWNBEAT + 1.6);
+    looper.noteOn("b", "bass", 38, DOWNBEAT + 3);
+    looper.noteOff("b", DOWNBEAT + 3.01);
+    const [first, second] = notes(looper, 8, 16);
+    expect(first).toMatchObject({ beat: expect.closeTo(9.1), length: expect.closeTo(0.5) });
+    expect(second).toMatchObject({ beat: 11, length: 1 / 8 });
+  });
+
+  it("gives a quick tap one 1/16 note when quantized", () => {
+    const looper = recordingLooper();
+    looper.noteOn("a", "lead", 60, DOWNBEAT);
+    looper.noteOff("a", DOWNBEAT + 0.05);
+    expect(notes(looper, 8, 16)).toEqual([{ kind: "note", sound: "lead", note: 60, beat: 8, length: 0.25, velocity: 1 }]);
+  });
+
+  it("plays chords: each key is its own note", () => {
+    const looper = recordingLooper();
+    for (const [id, note] of [["a", 60], ["b", 64], ["c", 67]] as const) looper.noteOn(id, "lead", note, DOWNBEAT);
+    for (const id of ["a", "b", "c"]) looper.noteOff(id, DOWNBEAT + 1);
+    expect(notes(looper, 8, 9).map((e) => e.kind === "note" && e.note)).toEqual([60, 64, 67]);
+  });
+
+  it("ends notes still held when the take is kept", () => {
+    const looper = recordingLooper();
+    looper.noteOn("a", "bass", 36, DOWNBEAT + 6);
+    looper.toggleRecord(DOWNBEAT + 7);
+    expect(looper.layers[0].notes).toEqual([{ sound: "bass", note: 36, beat: 6, length: 1, firstCycle: 1, velocity: 1 }]);
+    looper.noteOff("a", DOWNBEAT + 7.5); // nothing more happens
+    expect(looper.layers[0].notes).toHaveLength(1);
+  });
+
+  it("keeps a take with only notes, and never makes a note longer than the loop", () => {
+    const looper = recordingLooper(1);
+    looper.noteOn("a", "lead", 60, DOWNBEAT + 1);
+    looper.noteOff("a", DOWNBEAT + 11);
+    looper.toggleRecord(DOWNBEAT + 12);
+    expect(looper.layers[0].notes[0]).toMatchObject({ beat: 1, length: 4 });
+  });
+
+  it("ignores notes played during the count-in or while not recording", () => {
+    const looper = recordingLooper();
+    looper.noteOn("a", "lead", 60, DOWNBEAT - 2);
+    looper.noteOff("a", DOWNBEAT + 1);
+    looper.toggleRecord(DOWNBEAT + 2);
+    looper.noteOn("b", "lead", 60, DOWNBEAT + 3);
+    looper.noteOff("b", DOWNBEAT + 4);
+    expect(looper.layerCount).toBe(0);
+  });
+
+  it("silences notes of a muted layer, and undo brings notes back", () => {
+    const looper = recordingLooper();
+    looper.noteOn("a", "lead", 60, DOWNBEAT);
+    looper.noteOff("a", DOWNBEAT + 1);
+    looper.toggleRecord(DOWNBEAT + 2);
+    const id = looper.layers[0].id;
+    looper.toggleMute(id);
+    expect(notes(looper, 8, 16)).toEqual([]);
+    looper.toggleMute(id);
+    looper.deleteLayer(id);
+    looper.undo();
+    expect(notes(looper, 8, 16)).toHaveLength(1);
+  });
+});
