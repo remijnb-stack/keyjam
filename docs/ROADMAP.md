@@ -94,9 +94,9 @@ each merged when its checks pass.
       feels even (also for the pads)
 
 **Scales (v2b)**
-- [ ] Choose a root note and scale (major, minor, minor pentatonic). Keys in
+- [x] Choose a root note and scale (major, minor, minor pentatonic). Keys in
       the scale light up on screen, the root in its own color; others are
-      dimmed but playable
+      dimmed but playable. Starts in A minor pentatonic; remembered in the browser
 
 **Export (v2c)**
 - [ ] Export a loop as WAV
