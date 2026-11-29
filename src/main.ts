@@ -4,7 +4,7 @@ import { clampOffset, heardTime } from "./audio/latency";
 import { Scheduler } from "./audio/scheduler";
 import { encodeWav, foldTail } from "./audio/wav";
 import { actionForKey, type Action, type Mode } from "./input/keyboard";
-import { cOf, OCTAVES, type SynthSound } from "./instruments";
+import { cOf, OCTAVES, SYNTH_SOUNDS, type SynthSound } from "./instruments";
 import { copyKit, DEFAULT_KIT, type Kit, PAD_BY_CODE, PAD_BY_ID, PAD_ROWS, PADS } from "./kit";
 import { type LoopEvent, Looper } from "./looper/looper";
 import { loadKey, loadOffset, saveKey, saveOffset } from "./settings";
@@ -33,7 +33,7 @@ let selectedPad: string | null = null;
 let mode: Mode = "drums";
 /** The sound the piano plays, and the octave of its lowest C for each sound. */
 let synthSound: SynthSound = "lead";
-const octaves: Record<SynthSound, number> = { bass: OCTAVES.bass.start, lead: OCTAVES.lead.start };
+const octaves = Object.fromEntries(SYNTH_SOUNDS.map(({ id }) => [id, OCTAVES[id].start])) as Record<SynthSound, number>;
 /** The piano's root note and scale, remembered in this browser. */
 let musicalKey = loadKey();
 /** Synth notes held down now, by key or finger. */
@@ -84,10 +84,7 @@ const view = new View(
       press: noteOn,
       release: noteOff,
       octave: changeOctave,
-      sound: (sound) => {
-        synthSound = sound;
-        showPiano();
-      },
+      sound: setSound,
       key: (key) => {
         musicalKey = key;
         saveKey(key);
@@ -239,6 +236,12 @@ function showPiano(): void {
   view.piano.show(synthSound, octaves[synthSound]);
 }
 
+/** Picks the instrument the piano plays. Held notes keep their own sound until let go. */
+function setSound(sound: SynthSound): void {
+  synthSound = sound;
+  showPiano();
+}
+
 function changeOctave(delta: number): void {
   const { min, max } = OCTAVES[synthSound];
   octaves[synthSound] = Math.min(max, Math.max(min, octaves[synthSound] + delta));
@@ -310,6 +313,7 @@ function dispatch(action: Action, pressedAt?: number): void {
   // Switching what the keys play needs no sound, so it works while sounds load.
   if (action.type === "mode") return setMode(mode === "drums" ? "piano" : "drums");
   if (action.type === "octave") return changeOctave(action.delta);
+  if (action.type === "sound") return setSound(action.sound);
   if (!engine || !scheduler) return;
   void engine.ctx.resume();
   const now = engine.ctx.currentTime;

@@ -84,6 +84,14 @@ describe("piano mode", () => {
     expect(action(press("Tab"))).toEqual({ type: "mode" });
   });
 
+  it("picks the instrument with 1–9 and 0, instead of playing pads", () => {
+    expect(action(press("Digit1"), "piano")).toEqual({ type: "sound", sound: "bass" });
+    expect(action(press("Digit2"), "piano")).toEqual({ type: "sound", sound: "lead" });
+    expect(action(press("Digit9"), "piano")).toEqual({ type: "sound", sound: "sub" });
+    expect(action(press("Digit0"), "piano")).toEqual({ type: "sound", sound: "acid" });
+    expect(action(press("Digit1", { repeat: true }), "piano")).toBeNull();
+  });
+
   it("doesn't restart a held note", () => {
     expect(action(press("KeyA", { repeat: true }), "piano")).toBeNull();
   });

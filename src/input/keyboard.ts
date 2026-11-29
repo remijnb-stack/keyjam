@@ -1,6 +1,9 @@
 // Turns a key press into an app action. Pure, so the key map can be tested.
 // In drum mode the 4x4 keys play pads; in piano mode the middle rows are a
-// piano keyboard, as in GarageBand's Musical Typing.
+// piano keyboard, as in GarageBand's Musical Typing, and the number keys
+// pick the instrument.
+
+import { SYNTH_SOUNDS, type SynthSound } from "../instruments";
 
 export type Mode = "drums" | "piano";
 
@@ -8,6 +11,7 @@ export type Action =
   | { type: "pad"; padId: string }
   | { type: "note"; offset: number }
   | { type: "octave"; delta: number }
+  | { type: "sound"; sound: SynthSound }
   | { type: "mode" }
   | { type: "select"; padId: string }
   | { type: "record" }
@@ -35,6 +39,14 @@ export const PIANO_KEYS: { code: string; label: string; offset: number }[] = [
 ].map(([code, label], offset) => ({ code, label, offset }));
 
 const PIANO_OFFSET_BY_CODE = new Map(PIANO_KEYS.map((k) => [k.code, k.offset]));
+
+/** In piano mode 1–9 and 0 pick the instruments, in menu order. */
+export const SOUND_KEYS: { code: string; label: string; sound: SynthSound }[] = SYNTH_SOUNDS.slice(0, 10).map((s, i) => {
+  const digit = String((i + 1) % 10);
+  return { code: `Digit${digit}`, label: digit, sound: s.id };
+});
+
+const SOUND_BY_CODE = new Map(SOUND_KEYS.map((k) => [k.code, k.sound]));
 
 export function actionForKey(
   key: KeyPress,
@@ -75,7 +87,8 @@ export function actionForKey(
     if (offset !== undefined) return { type: "note", offset };
     if (key.code === "KeyZ") return { type: "octave", delta: -1 };
     if (key.code === "KeyX") return { type: "octave", delta: 1 };
-    return null;
+    const sound = SOUND_BY_CODE.get(key.code);
+    return sound ? { type: "sound", sound } : null;
   }
 
   // Shift+pad key selects the pad to change its sound.
