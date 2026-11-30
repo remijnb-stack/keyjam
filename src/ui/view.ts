@@ -4,12 +4,15 @@
 // play controls, beat display and pads fill the screen, and the rest is below.
 
 import { HIGH_LATENCY, MAX_OFFSET_MS, MIN_OFFSET_MS } from "../audio/latency";
+import type { SynthSound } from "../instruments";
 import type { Action, Mode } from "../input/keyboard";
 import type { Kit, Pad } from "../kit";
 import { SAMPLE_BY_ID, variantLabel } from "../library";
 import { LOOP_BAR_OPTIONS, type LoopBars, type Looper, BEATS_PER_BAR, MAX_BPM, MIN_BPM } from "../looper/looper";
+import type { SynthSettings } from "../synthSettings";
 import { button, h, keysOrTouch, setText } from "./dom";
 import { Editor, type EditorHandlers } from "./editor";
+import { type InstrumentHandlers, InstrumentPanel } from "./instrument";
 import { type LayerHandlers, LayersPanel } from "./layers";
 import { Piano, type PianoHandlers } from "./piano";
 import { type SoundHandlers, SoundPanel } from "./sound";
@@ -48,6 +51,8 @@ export interface ViewHandlers {
   /** Selects a pad to change its sound (Shift+key, clicking its name, or its ✎ on a touch screen). */
   select(padId: string): void;
   sound: SoundHandlers;
+  /** Shaping the instrument the piano plays, in the Sound block in piano mode. */
+  instrument: InstrumentHandlers;
   /** Drums or piano (Tab, or the switch at the top). */
   mode(mode: Mode): void;
   piano: PianoHandlers;
@@ -57,6 +62,7 @@ export class View {
   private readonly padEls = new Map<string, HTMLElement>();
   private readonly padNames = new Map<string, { name: HTMLElement; variant: HTMLElement }>();
   private readonly soundPanel: SoundPanel;
+  private readonly instrumentPanel: InstrumentPanel;
   private readonly flashTimers = new Set<number>();
   private readonly overlay: HTMLElement;
   private readonly overlayText: HTMLElement;
@@ -95,6 +101,7 @@ export class View {
       },
     });
     this.soundPanel = new SoundPanel(handlers.sound);
+    this.instrumentPanel = new InstrumentPanel(handlers.instrument);
     this.editor = new Editor(rows.flat(), {
       ...handlers.editor,
       close: () => this.closeEditor(),
@@ -250,7 +257,8 @@ export class View {
       timeline: h("section", { class: "timeline" }, h("div", { class: "timeline-info" }, this.status, this.layerCount), this.beats),
       pads: grid,
       piano: this.piano.el,
-      side: h("div", { class: "side" }, this.soundPanel.el, this.panel.el),
+      // The Sound block shows the selected pad in drum mode and the instrument in piano mode.
+      side: h("div", { class: "side" }, this.soundPanel.el, this.instrumentPanel.el, this.panel.el),
       help,
       audio,
     };
@@ -350,6 +358,11 @@ export class View {
     }
     this.editor.setNames(names);
     this.soundPanel.update(kit, selected);
+  }
+
+  /** Shows the instrument the piano plays, and its settings, in the Sound block for piano mode. */
+  showInstrument(sound: SynthSound, settings: SynthSettings): void {
+    this.instrumentPanel.update(sound, settings);
   }
 
   /** Lights up a pad now, or after `delayMs` (for sounds the loop plays). */

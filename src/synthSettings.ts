@@ -1,0 +1,84 @@
+// How the player has shaped each instrument in piano mode: Tone, Attack,
+// Release and Volume. Pure, so the mapping from settings to a synth patch
+// can be tested. Like a pad's sound, the settings belong to the instrument,
+// so notes already recorded follow them.
+
+import { PATCHES, type Patch, SYNTH_SOUNDS, type SynthSound } from "./instruments";
+
+export interface SynthSettings {
+  /** Brightness, 0..1. 0.5 is the instrument as made; each end moves its filter two octaves. */
+  tone: number;
+  /** Seconds to reach full volume. */
+  attack: number;
+  /** Seconds it rings on after the key is let go. */
+  release: number;
+  /** 0..1; 0.8 is the instrument as made, so there is a little room to go louder. */
+  volume: number;
+}
+
+/** Every instrument's settings, by sound. */
+export type Instruments = Record<SynthSound, SynthSettings>;
+
+export const ATTACK_RANGE = { min: 0.002, max: 2 };
+export const RELEASE_RANGE = { min: 0.02, max: 4 };
+export const DESIGNED_VOLUME = 0.8;
+/** Tone moves the filter this many octaves either way. */
+const TONE_OCTAVES = 2;
+/** The filter stays inside what we can hear. */
+const CUTOFF = { min: 30, max: 20_000 };
+
+/** The instrument as it was made. */
+export function defaultSynthSettings(sound: SynthSound): SynthSettings {
+  const patch = PATCHES[sound];
+  return { tone: 0.5, attack: patch.attack, release: patch.release, volume: DESIGNED_VOLUME };
+}
+
+export const DEFAULT_INSTRUMENTS = Object.fromEntries(SYNTH_SOUNDS.map(({ id }) => [id, defaultSynthSettings(id)])) as Instruments;
+
+export function copyInstruments(instruments: Instruments): Instruments {
+  return Object.fromEntries(Object.entries(instruments).map(([id, s]) => [id, { ...s }])) as Instruments;
+}
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+const valid = (value: number, fallback: number) => (Number.isFinite(value) ? value : fallback);
+
+/** Keeps settings within their ranges; anything that isn't a number falls back to the instrument as made. */
+export function cleanSynthSettings(sound: SynthSound, settings: SynthSettings): SynthSettings {
+  const made = defaultSynthSettings(sound);
+  return {
+    tone: clamp(valid(settings.tone, made.tone), 0, 1),
+    attack: clamp(valid(settings.attack, made.attack), ATTACK_RANGE.min, ATTACK_RANGE.max),
+    release: clamp(valid(settings.release, made.release), RELEASE_RANGE.min, RELEASE_RANGE.max),
+    volume: clamp(valid(settings.volume, made.volume), 0, 1),
+  };
+}
+
+/** How much Tone moves the filter: ¼ at 0, unchanged at 0.5, 4× at 1. */
+export function toneFactor(tone: number): number {
+  return 2 ** (TONE_OCTAVES * (2 * tone - 1));
+}
+
+/** The instrument's patch with the player's settings applied. */
+export function shapePatch(patch: Patch, settings: SynthSettings): Patch {
+  const factor = toneFactor(settings.tone);
+  const cutoff = (hz: number) => clamp(hz * factor, CUTOFF.min, CUTOFF.max);
+  return {
+    ...patch,
+    filter: { ...patch.filter, from: cutoff(patch.filter.from), to: cutoff(patch.filter.to) },
+    attack: settings.attack,
+    release: settings.release,
+    level: patch.level * (settings.volume / DESIGNED_VOLUME),
+  };
+}
+
+/**
+ * For sliders over a range that spans several orders of magnitude (2 ms to
+ * 2 s): position 0..1 to a value, evenly in ratio, and back.
+ */
+export function fromLogPosition(position: number, min: number, max: number): number {
+  return min * (max / min) ** clamp(position, 0, 1);
+}
+
+export function toLogPosition(value: number, min: number, max: number): number {
+  return clamp(Math.log(value / min) / Math.log(max / min), 0, 1);
+}

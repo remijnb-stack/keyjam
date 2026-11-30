@@ -1,4 +1,4 @@
-// Saves the kit and the last loop in this browser, and reads them back.
+// Saves the kit, the instruments and the last loop in this browser, and reads them back.
 // What comes back from storage is checked field by field: anything broken
 // or out of range is dropped or replaced by its default, never trusted.
 
@@ -6,11 +6,13 @@ import { MAX_NOTE, MIN_NOTE, SYNTH_SOUND_IDS, type SynthSound } from "./instrume
 import { copyKit, DEFAULT_KIT, type Kit } from "./kit";
 import { LOOP_BAR_OPTIONS, MAX_BPM, MIN_BPM, MIN_VELOCITY, BEATS_PER_BAR, type LoopBars, type SavedLoop } from "./looper/looper";
 import { cleanSettings, type SoundSettings } from "./sound";
+import { cleanSynthSettings, copyInstruments, DEFAULT_INSTRUMENTS, type Instruments } from "./synthSettings";
 
 const KEY = "keyjam.session.v1";
 
 export interface Session {
   kit: Kit;
+  instruments: Instruments;
   loop: SavedLoop | null;
 }
 
@@ -38,6 +40,24 @@ export function parseKit(value: unknown): Kit {
     kit[padId] = cleanSettings(sound) ?? fallback;
   }
   return kit;
+}
+
+/** Every instrument gets its saved settings, each one checked; sessions saved before v2e have none. */
+export function parseInstruments(value: unknown): Instruments {
+  const instruments = copyInstruments(DEFAULT_INSTRUMENTS);
+  if (!isObject(value)) return instruments;
+  for (const sound of SYNTH_SOUND_IDS as Set<SynthSound>) {
+    const saved = value[sound];
+    if (!isObject(saved)) continue;
+    const made = instruments[sound];
+    instruments[sound] = cleanSynthSettings(sound, {
+      tone: num(saved.tone, made.tone),
+      attack: num(saved.attack, made.attack),
+      release: num(saved.release, made.release),
+      volume: num(saved.volume, made.volume),
+    });
+  }
+  return instruments;
 }
 
 export function parseLoop(value: unknown): SavedLoop | null {
@@ -92,7 +112,7 @@ export function parseSession(text: string | null): Session {
     data = null;
   }
   const saved = isObject(data) ? data : {};
-  return { kit: parseKit(saved.kit), loop: parseLoop(saved.loop) };
+  return { kit: parseKit(saved.kit), instruments: parseInstruments(saved.instruments), loop: parseLoop(saved.loop) };
 }
 
 export function loadSession(): Session {
@@ -103,9 +123,9 @@ export function loadSession(): Session {
   }
 }
 
-export function saveSession(kit: Kit, loop: SavedLoop): void {
+export function saveSession(kit: Kit, instruments: Instruments, loop: SavedLoop): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ kit, loop }));
+    localStorage.setItem(KEY, JSON.stringify({ kit, instruments, loop }));
   } catch {
     // Storage unavailable or full: keep playing, just without saving.
   }

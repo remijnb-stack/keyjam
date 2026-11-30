@@ -4,13 +4,15 @@ import { clampOffset, heardTime } from "./audio/latency";
 import { Scheduler } from "./audio/scheduler";
 import { encodeWav, foldTail } from "./audio/wav";
 import { actionForKey, type Action, type Mode } from "./input/keyboard";
-import { cOf, OCTAVES, SYNTH_SOUNDS, type SynthSound } from "./instruments";
+import { cOf, OCTAVES, PATCHES, type Patch, SYNTH_SOUNDS, type SynthSound } from "./instruments";
 import { copyKit, DEFAULT_KIT, type Kit, PAD_BY_CODE, PAD_BY_ID, PAD_ROWS, PADS } from "./kit";
 import { type LoopEvent, Looper } from "./looper/looper";
 import { loadKey, loadOffset, saveKey, saveOffset } from "./settings";
 import { cleanSettings } from "./sound";
 import { loadSession, saveSession } from "./storage";
+import { cleanSynthSettings, defaultSynthSettings, shapePatch, type SynthSettings } from "./synthSettings";
 import { download } from "./ui/dom";
+import type { SynthParam } from "./ui/instrument";
 import type { Param } from "./ui/sound";
 import { View } from "./ui/view";
 
@@ -21,6 +23,8 @@ const EXPORT_TAIL = 3;
 const looper = new Looper();
 const session = loadSession();
 let kit: Kit = session.kit;
+/** How the player shaped each instrument; notes already recorded follow it too. */
+let instruments = session.instruments;
 if (session.loop) looper.importLoop(session.loop);
 
 let engine: AudioEngine | null = null;
@@ -79,6 +83,10 @@ const view = new View(
         kitChanged();
       },
     },
+    instrument: {
+      set: (sound, param: SynthParam, value) => changeInstrument(sound, { ...instruments[sound], [param]: value }),
+      reset: (sound) => changeInstrument(sound, defaultSynthSettings(sound)),
+    },
     mode: setMode,
     piano: {
       press: noteOn,
@@ -111,7 +119,7 @@ function scheduleSave(): void {
 
 function saveNow(): void {
   clearTimeout(saveTimer);
-  saveSession(kit, looper.exportLoop());
+  saveSession(kit, instruments, looper.exportLoop());
 }
 
 window.addEventListener("pagehide", saveNow);
@@ -149,7 +157,7 @@ function playEvent(out: AudioEngine | Mixer, event: LoopEvent, time: number): vo
   if (event.kind === "click") {
     out.click(event.accent, time);
   } else if (event.kind === "note") {
-    out.playNote(event.sound, event.note, time, (event.length * 60) / looper.bpm, event.velocity);
+    out.playNote(patchFor(event.sound), event.note, time, (event.length * 60) / looper.bpm, event.velocity);
   } else {
     const pad = PAD_BY_ID.get(event.pad);
     if (pad) out.playPad(pad, kit[pad.id], { time, velocity: event.velocity });
@@ -234,6 +242,19 @@ function setMode(next: Mode): void {
 
 function showPiano(): void {
   view.piano.show(synthSound, octaves[synthSound]);
+  view.showInstrument(synthSound, instruments[synthSound]);
+}
+
+/** An instrument as the player shaped it. */
+function patchFor(sound: SynthSound): Patch {
+  return shapePatch(PATCHES[sound], instruments[sound]);
+}
+
+/** Changes how an instrument sounds, from the next note it plays (recorded ones too). */
+function changeInstrument(sound: SynthSound, settings: SynthSettings): void {
+  instruments = { ...instruments, [sound]: cleanSynthSettings(sound, settings) };
+  if (sound === synthSound) view.showInstrument(sound, instruments[sound]);
+  scheduleSave();
 }
 
 /** Picks the instrument the piano plays. Held notes keep their own sound until let go. */
@@ -253,7 +274,7 @@ function noteOn(id: string, offset: number, pressedAt: number): void {
   if (!engine || held.has(id)) return;
   void engine.ctx.resume();
   const note = cOf(octaves[synthSound]) + offset;
-  const playing = engine.startNote(synthSound, note, { time: engine.liveTime(pressedAt), live: true });
+  const playing = engine.startNote(patchFor(synthSound), note, { time: engine.liveTime(pressedAt), live: true });
   held.set(id, { playing, offset });
   looper.noteOn(id, synthSound, note, heardAt(pressedAt));
   view.piano.setDown(offset, true);
