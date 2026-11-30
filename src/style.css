@@ -14,6 +14,7 @@
   --row-fx: #6fd3c4;
 
   --bass: #b58cff;
+  --keys: #7fdc8f;
   --lead: #ff7eb6;
   --root: #ffc857;
 
@@ -621,12 +622,18 @@ kbd {
   background: var(--synth);
 }
 
-.mini .bar.sound-bass,
-.piano.sound-bass {
+/* Each instrument is colored by what it's for: bass, keys (chords) or lead. */
+.mini .bar.role-bass,
+.piano[data-role="bass"] {
   --synth: var(--bass);
 }
 
-.mini .bar.sound-lead {
+.mini .bar.role-keys,
+.piano[data-role="keys"] {
+  --synth: var(--keys);
+}
+
+.mini .bar.role-lead {
   --synth: var(--lead);
 }
 

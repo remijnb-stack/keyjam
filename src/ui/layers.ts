@@ -2,6 +2,7 @@
 // notes, and mute, solo and delete buttons. Clicking a card with drum hits
 // opens it in the editor. The WAV button exports the loop.
 
+import { soundRole } from "../instruments";
 import { PAD_BY_ID, type PadRow } from "../kit";
 import type { Looper, Recording } from "../looper/looper";
 import { button, h, keysOrTouch } from "./dom";
@@ -33,7 +34,7 @@ function miniTimeline({ hits, notes }: Readonly<Recording>, loopBeats: number): 
   for (const n of notes) {
     const top = high === low ? 0.5 : 0.85 - (0.7 * (n.note - low)) / (high - low);
     for (const [from, length] of segments(n.beat, n.length, loopBeats)) {
-      const bar = h("span", { class: `bar sound-${n.sound}` });
+      const bar = h("span", { class: `bar role-${soundRole(n.sound)}` });
       bar.style.left = `${(from / loopBeats) * 100}%`;
       bar.style.width = `${(length / loopBeats) * 100}%`;
       bar.style.top = `${top * 100}%`;

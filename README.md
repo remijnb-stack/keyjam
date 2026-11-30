@@ -33,10 +33,30 @@ keys, as in GarageBand's Musical Typing:
 | `A` `S` `D` `F` `G` `H` `J` `K` `L` `;` | white keys, C up to the E an octave higher |
 | `W` `E` `T` `Y` `U` `O` `P` | black keys |
 | `Z` `X` | octave down / up |
+| `1` … `9` `0` | pick the instrument |
 
-A note sounds while you hold its key, and you can play chords. Pick **Bass**
-or **Lead** above the piano; each keeps its own octave. You can also play the
-piano with the mouse, and slide from key to key.
+A note sounds while you hold its key, and you can play chords. You can also
+play the piano with the mouse, and slide from key to key.
+
+Pick the instrument in the menu above the piano, or with the number keys;
+each keeps its own octave:
+
+| Key | Instrument | |
+| --- | --- | --- |
+| `1` | Bass | plucky, round bass |
+| `2` | Lead | bright, wide lead |
+| `3` | E-piano | soft electric piano, dies away while held |
+| `4` | Organ | drawbar organ, full while held |
+| `5` | Pad | swells in slowly; for long chords |
+| `6` | Strings | string section with vibrato |
+| `7` | Pluck | short and plucked, even when held |
+| `8` | Bells | bright bells that ring on |
+| `9` | Sub bass | deep; best on headphones, a phone speaker barely plays it |
+| `0` | Acid bass | squelchy, with a resonant filter |
+
+They're all made by a small synth in the browser, so there's nothing to
+download. Notes and the keys they light up are colored by what the
+instrument is for: purple for bass, green for chords, pink for leads.
 
 Pick a root note and a scale (major, minor or minor pentatonic) above the
 piano. Keys in the scale are bright and the root is yellow; the other keys
@@ -56,7 +76,7 @@ below the pads. Tap **✎** on a pad to change its sound.
 
 **Piano** at the top swaps the pads for two rows of piano keys, the low
 octave below. Play with several fingers, or slide along the keys; ◀ ▶ move
-the octave.
+the octave, and the menu next to them picks the instrument.
 
 Made for Chrome on Android; other phones may work too.
 
@@ -148,7 +168,7 @@ Vite + TypeScript, no framework. Sound runs on the Web Audio API.
   and corrects recorded hits for latency (`latency.ts`).
 - `src/input/keyboard.ts` maps keys to actions; `src/kit.ts` defines the pads and the
   default kit, `src/library.ts` the samples, `src/sound.ts` a pad's sound settings.
-- `src/instruments.ts` has the notes and the synth sounds; `src/audio/synth.ts` plays
+- `src/instruments.ts` has the notes and the synth instruments; `src/audio/synth.ts` plays
   a synth note, `src/audio/liveTiming.ts` keeps live playing evenly timed.
 - `src/storage.ts` saves the kit and loop in the browser and checks what it reads back.
 - `src/ui/view.ts` draws the screen; `sound.ts` and `layers.ts` are the side bar,

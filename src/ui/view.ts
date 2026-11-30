@@ -168,6 +168,7 @@ export class View {
       ["↑ ↓", "tempo (Shift: ±10)"],
       ["Tab", "drums / piano"],
       ["Z X", "octave (piano)"],
+      ["1 – 0", "instrument (piano)"],
     ];
     const help = h(
       "ul",

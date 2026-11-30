@@ -102,6 +102,23 @@ each merged when its checks pass.
 - [x] Export a loop as WAV: one pass as you hear it (no metronome), with
       ringing sounds folded back onto the start so it loops without a seam
 
+**Instruments (v2d)**
+- [x] Eight more synth instruments next to Bass and Lead: E-piano, Organ,
+      Pad, Strings, Pluck, Bells, Sub bass, Acid bass. Made in the browser,
+      nothing to download
+- [x] Pick one in a menu above the piano (on a phone too), or with `1`–`9`
+      and `0` in piano mode; each keeps its own octave
+- [x] Notes and keys colored by role: bass, chords (keys) or lead
+- [x] A note let go during a slow attack (Pad, Strings) fades out from where
+      it was, instead of staying silent
+
+**Shape the instrument (v2e)**
+- [ ] In piano mode the *Sound* block shows the chosen instrument with
+      sliders: Tone (dull to bright), Attack (soft start), Release (ring on
+      after letting go) and Volume. Double-click resets a slider
+- [ ] Settings belong to the instrument, so recorded notes follow them, as
+      with the pads. Saved in the browser, with *Reset* per instrument
+
 **Later**
 - [ ] Edit notes in a piano roll: add, move, make longer or shorter
 

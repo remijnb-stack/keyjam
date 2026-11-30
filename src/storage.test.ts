@@ -103,7 +103,7 @@ describe("saving and loading", () => {
               hits: [],
               notes: [
                 { sound: "lead", note: 64, beat: 1.5, length: 9, velocity: 0.5 },
-                { sound: "organ", note: 64, beat: 1, length: 1 },
+                { sound: "kazoo", note: 64, beat: 1, length: 1 },
                 { sound: "bass", note: 36.5, beat: 1, length: 1 },
                 { sound: "bass", note: 200, beat: 1, length: 1 },
                 { sound: "bass", note: 36, beat: 4, length: 1 },
