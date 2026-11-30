@@ -41,15 +41,86 @@ Three pull requests, in this order.
 - [x] Kit and last loop saved in the browser (layers, hit volumes, mute/solo,
       tempo, loop length, latency offset), with *Reset kit*
 
+## v1.6: mobile
+
+Play and loop on an Android phone (Chrome), held upright, through the phone
+speaker. The desktop layout and keys stay as they are. Two pull requests, in
+this order; each is tested on the live site after merging.
+
+**Touch pads and phone layout (v1.6a)**
+- [x] A tap anywhere on a pad plays it. On touch screens a small ✎ button in
+      the pad's corner selects its sound (the sound's name used to cover the
+      middle of the pad, so a tap there selected instead of played)
+- [x] Phone layout (screens up to 600 px wide): tempo −/+, metronome, Rec,
+      Play, Undo and the count-in/status bar in a compact bar on top; the 16
+      pads fill the rest of the screen. Loop length, quantize, Clear, Sound,
+      Layers and latency go below
+- [x] Sound starts on the first tap (on release too, not only on press) and
+      comes back after switching apps
+- [x] Tapped hits are recorded with the tap's timestamp, like key presses
+- [x] No keyboard text on touch-only screens: key letters on pads, the key
+      list, "Press any key", "Press Space", "Shift + key"
+- [x] No zoom, text selection or long-press menu when tapping fast
+
+**Home screen and screen on (v1.6b)**
+- [ ] Add to home screen: icon, opens full screen, upright (needs internet)
+- [ ] The screen stays on while the loop plays or records
+- [ ] **Open question:** what latency does the phone speaker give on the real
+      phone, and does recording line up without changing the offset?
+
+**Later on mobile**
+- [ ] Layer editor by touch: bigger cells, swipe to scroll, volume per hit
+- [ ] Sound block by touch: reset a slider without double-clicking
+- [ ] iPhone (Safari): sound with the silent switch on, starting sound, latency
+- [ ] Landscape layout, and offline use
+
 ## v2: melody
 
-- [ ] `Tab` switches between drum mode and piano mode
-- [ ] Piano keys: `A S D F G H J K` white, `W E T Y U O P` black, `Z`/`X` octave down/up
-- [ ] Simple synth with two sounds: bass and lead. A note sounds while the key is held
-- [ ] Choose a root note and scale (major, minor, minor pentatonic). Keys in
+For the computer and the phone alike. Three pull requests, in this order,
+each merged when its checks pass.
+
+**Piano and synth (v2a)**
+- [x] `Tab`, or a Drums | Piano switch at the top, swaps the pads for a piano
+- [x] Piano keys as in Musical Typing: `A S D F G H J K L ;` white,
+      `W E T Y U O P` black, `Z`/`X` octave down/up
+- [x] On a phone: two rows of one octave, the low one below; ◀ ▶ for the
+      octave. Several fingers at once, and sliding from key to key
+- [x] Simple synth with two sounds, bass and lead, each with its own octave.
+      A note sounds while the key is held; chords work
+- [x] Notes are recorded into layers with their length (quantized to 1/16
+      with quantize on), saved, and shown on the layer cards; the piano
+      lights up the notes the loop plays
+- [x] Live keys and taps sound a steady time after the press, so timing
+      feels even (also for the pads)
+
+**Scales (v2b)**
+- [x] Choose a root note and scale (major, minor, minor pentatonic). Keys in
       the scale light up on screen, the root in its own color; others are
-      dimmed but playable
-- [ ] Export a loop as WAV
+      dimmed but playable. Starts in A minor pentatonic; remembered in the browser
+
+**Export (v2c)**
+- [x] Export a loop as WAV: one pass as you hear it (no metronome), with
+      ringing sounds folded back onto the start so it loops without a seam
+
+**Instruments (v2d)**
+- [x] Eight more synth instruments next to Bass and Lead: E-piano, Organ,
+      Pad, Strings, Pluck, Bells, Sub bass, Acid bass. Made in the browser,
+      nothing to download
+- [x] Pick one in a menu above the piano (on a phone too), or with `1`–`9`
+      and `0` in piano mode; each keeps its own octave
+- [x] Notes and keys colored by role: bass, chords (keys) or lead
+- [x] A note let go during a slow attack (Pad, Strings) fades out from where
+      it was, instead of staying silent
+
+**Shape the instrument (v2e)**
+- [ ] In piano mode the *Sound* block shows the chosen instrument with
+      sliders: Tone (dull to bright), Attack (soft start), Release (ring on
+      after letting go) and Volume. Double-click resets a slider
+- [ ] Settings belong to the instrument, so recorded notes follow them, as
+      with the pads. Saved in the browser, with *Reset* per instrument
+
+**Later**
+- [ ] Edit notes in a piano roll: add, move, make longer or shorter
 
 ## v3: RGB keyboard
 

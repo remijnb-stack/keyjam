@@ -12,7 +12,8 @@ const press = (code: string, extra: Partial<KeyPress> = {}): KeyPress => ({
   ...extra,
 });
 
-const action = (key: KeyPress) => actionForKey(key, (code) => PAD_BY_CODE.get(code)?.id);
+const action = (key: KeyPress, mode: "drums" | "piano" = "drums") =>
+  actionForKey(key, (code) => PAD_BY_CODE.get(code)?.id, mode);
 
 describe("actionForKey", () => {
   it("plays the pad under each key of the 4x4 grid", () => {
@@ -59,5 +60,39 @@ describe("actionForKey", () => {
 
   it("ignores keys without a job", () => {
     expect(action(press("KeyP"))).toBeNull();
+  });
+});
+
+describe("piano mode", () => {
+  it("plays notes on the middle rows, as in Musical Typing", () => {
+    expect(action(press("KeyA"), "piano")).toEqual({ type: "note", offset: 0 });
+    expect(action(press("KeyW"), "piano")).toEqual({ type: "note", offset: 1 });
+    expect(action(press("KeyK"), "piano")).toEqual({ type: "note", offset: 12 });
+    expect(action(press("Semicolon"), "piano")).toEqual({ type: "note", offset: 16 });
+  });
+
+  it("moves the octave with Z and X instead of playing pads", () => {
+    expect(action(press("KeyZ"), "piano")).toEqual({ type: "octave", delta: -1 });
+    expect(action(press("KeyX"), "piano")).toEqual({ type: "octave", delta: 1 });
+    expect(action(press("KeyV"), "piano")).toBeNull();
+  });
+
+  it("keeps the looper keys, and Tab switches between drums and piano", () => {
+    expect(action(press("Space"), "piano")).toEqual({ type: "record" });
+    expect(action(press("KeyM"), "piano")).toEqual({ type: "metronome" });
+    expect(action(press("Tab"), "piano")).toEqual({ type: "mode" });
+    expect(action(press("Tab"))).toEqual({ type: "mode" });
+  });
+
+  it("picks the instrument with 1–9 and 0, instead of playing pads", () => {
+    expect(action(press("Digit1"), "piano")).toEqual({ type: "sound", sound: "bass" });
+    expect(action(press("Digit2"), "piano")).toEqual({ type: "sound", sound: "lead" });
+    expect(action(press("Digit9"), "piano")).toEqual({ type: "sound", sound: "sub" });
+    expect(action(press("Digit0"), "piano")).toEqual({ type: "sound", sound: "acid" });
+    expect(action(press("Digit1", { repeat: true }), "piano")).toBeNull();
+  });
+
+  it("doesn't restart a held note", () => {
+    expect(action(press("KeyA", { repeat: true }), "piano")).toBeNull();
   });
 });

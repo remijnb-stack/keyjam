@@ -3,7 +3,10 @@
 // `now` (in seconds, the audio clock) as an argument.
 //
 // Positions are kept in beats, not seconds, so a recorded loop keeps its
-// shape when the tempo changes.
+// shape when the tempo changes. A layer holds drum hits and synth notes;
+// a note also has a length, from pressing its key to letting go.
+
+import type { SynthSound } from "../instruments";
 
 export const BEATS_PER_BAR = 4;
 /** Quantize and edit grid: 4 steps per beat = 1/16 notes. */
@@ -19,6 +22,8 @@ export const MIN_VELOCITY = 0.05;
 const START_DELAY = 0.05;
 /** An unquantized hit this many beats before the first downbeat still counts as the downbeat. */
 const EARLY_TOLERANCE = 1 / 8;
+/** The shortest note kept with quantize off, in beats (a 1/32 note). */
+const MIN_NOTE_LENGTH = 1 / 8;
 const HISTORY_LIMIT = 100;
 const GRID_EPSILON = 1e-6;
 
@@ -32,17 +37,45 @@ export interface Hit {
   velocity: number;
 }
 
-export interface Layer {
+export interface Note {
+  sound: SynthSound;
+  /** MIDI note number (60 is middle C). */
+  note: number;
+  /** Where it starts inside the loop, 0 <= beat < loop length in beats. */
+  beat: number;
+  /** How long it sounds, in beats; at most the loop length. */
+  length: number;
+  /** First loop cycle this note plays back in. */
+  firstCycle: number;
+  velocity: number;
+}
+
+/** What a layer (or the take being recorded) holds. */
+export interface Recording {
+  hits: Hit[];
+  notes: Note[];
+}
+
+export interface Layer extends Recording {
   id: number;
   name: string;
-  hits: Hit[];
   muted: boolean;
   soloed: boolean;
 }
 
 export type LoopEvent =
   | { kind: "pad"; pad: string; beat: number; velocity: number }
+  | { kind: "note"; sound: SynthSound; note: number; beat: number; length: number; velocity: number }
   | { kind: "click"; accent: boolean; beat: number };
+
+/** A key held down while recording: becomes a note when it's let go. */
+interface HeldNote {
+  sound: SynthSound;
+  note: number;
+  /** Beat it was pressed at, counted from the first downbeat (not wrapped into the loop). */
+  from: number;
+  velocity: number;
+}
 
 export type LoopPosition =
   | { kind: "countIn"; beatsLeft: number }
@@ -60,6 +93,7 @@ export interface SavedLoop {
     muted: boolean;
     soloed: boolean;
     hits: { pad: string; beat: number; velocity: number }[];
+    notes: { sound: SynthSound; note: number; beat: number; length: number; velocity: number }[];
   }[];
 }
 
@@ -84,7 +118,11 @@ export function offGrid(beat: number): number {
 const clampVelocity = (v: number) => Math.min(1, Math.max(MIN_VELOCITY, v));
 
 const copyLayers = (layers: Layer[]): Layer[] =>
-  layers.map((layer) => ({ ...layer, hits: layer.hits.map((hit) => ({ ...hit })) }));
+  layers.map((layer) => ({
+    ...layer,
+    hits: layer.hits.map((hit) => ({ ...hit })),
+    notes: layer.notes.map((note) => ({ ...note })),
+  }));
 
 export class Looper {
   bpm = 90;
@@ -94,7 +132,9 @@ export class Looper {
 
   private layerList: Layer[] = [];
   /** The layer being recorded, or null when not recording. */
-  private take: Hit[] | null = null;
+  private take: Recording | null = null;
+  /** Keys held down while recording, by an id the caller chooses (a key or a finger). */
+  private held = new Map<string, HeldNote>();
   /** Audio time of beat 0 of the first cycle; null while stopped. */
   private startTime: number | null = null;
   /** Ids are never reused, so the editor never confuses an old layer with a new one. */
@@ -121,8 +161,8 @@ export class Looper {
     return this.layerList.length;
   }
 
-  /** Hits of the layer being recorded, or null when not recording. */
-  get takeHits(): readonly Hit[] | null {
+  /** What has been recorded so far in the take, or null when not recording. */
+  get takeRecording(): Readonly<Recording> | null {
     return this.take;
   }
 
@@ -181,13 +221,13 @@ export class Looper {
    */
   toggleRecord(now: number): void {
     if (this.take !== null) {
-      this.commitTake();
+      this.commitTake(now);
       return;
     }
     if (this.startTime === null) {
       this.startTime = now + START_DELAY + (COUNT_IN_BEATS * 60) / this.bpm;
     }
-    this.take = [];
+    this.take = { hits: [], notes: [] };
   }
 
   /** Enter. Start playing at once (no count-in), or stop, keeping any take. */
@@ -196,7 +236,7 @@ export class Looper {
       this.startTime = now + START_DELAY;
       return;
     }
-    this.commitTake();
+    this.commitTake(now);
     this.startTime = null;
   }
 
@@ -210,7 +250,7 @@ export class Looper {
       beat = 0;
     }
     const cycle = Math.floor(beat / this.loopBeats);
-    this.take.push({
+    this.take.hits.push({
       pad,
       beat: beat - cycle * this.loopBeats,
       firstCycle: cycle + 1,
@@ -218,10 +258,30 @@ export class Looper {
     });
   }
 
+  /**
+   * A synth key was pressed at `time` (audio clock). While recording, it
+   * becomes a note when `noteOff` is called with the same `key`.
+   */
+  noteOn(key: string, sound: SynthSound, note: number, time: number, velocity = 1): void {
+    if (this.take === null || this.startTime === null) return;
+    const from = this.beatAt(time);
+    if (from < -EARLY_TOLERANCE) return; // played during the count-in
+    this.held.set(key, { sound, note, from: Math.max(0, from), velocity });
+  }
+
+  /** The key pressed with `noteOn` was let go at `time`. */
+  noteOff(key: string, time: number): void {
+    const held = this.held.get(key);
+    if (!held) return;
+    this.held.delete(key);
+    this.addNote(held, this.beatAt(time));
+  }
+
   /** Backspace. Drop the take being recorded, or else the last layer. */
   dropLast(): void {
     if (this.take !== null) {
       this.take = null;
+      this.held.clear();
     } else if (this.layerList.length > 0) {
       this.remember();
       this.layerList.pop();
@@ -233,6 +293,7 @@ export class Looper {
     if (this.layerList.length > 0) this.remember();
     this.layerList = [];
     this.take = null;
+    this.held.clear();
     this.startTime = null;
     this.nextNumber = 1;
   }
@@ -320,6 +381,7 @@ export class Looper {
         muted: layer.muted,
         soloed: layer.soloed,
         hits: layer.hits.map(({ pad, beat, velocity }) => ({ pad, beat, velocity })),
+        notes: layer.notes.map(({ sound, note, beat, length, velocity }) => ({ sound, note, beat, length, velocity })),
       })),
     };
   }
@@ -337,14 +399,28 @@ export class Looper {
       muted: layer.muted,
       soloed: layer.soloed,
       hits: layer.hits.map((hit) => ({ ...hit, firstCycle: 0 })),
+      notes: layer.notes.map((note) => ({ ...note, firstCycle: 0 })),
     }));
     this.take = null;
+    this.held.clear();
     this.startTime = null;
     this.history = [];
     this.lastEditKey = null;
   }
 
   // Playback
+
+  /** One pass of the loop as it sounds now (audible layers, no metronome), sorted by beat: for exporting. */
+  loopEvents(): LoopEvent[] {
+    const playing = this.layerList.filter((layer) => this.audible(layer));
+    const events: LoopEvent[] = [
+      ...playing.flatMap((l) => l.hits.map(({ pad, beat, velocity }) => ({ kind: "pad" as const, pad, beat, velocity }))),
+      ...playing.flatMap((l) =>
+        l.notes.map(({ sound, note, beat, length, velocity }) => ({ kind: "note" as const, sound, note, beat, length, velocity })),
+      ),
+    ];
+    return events.sort((a, b) => a.beat - b.beat);
+  }
 
   /** Everything that should sound in the beat range [from, to), sorted by beat. */
   eventsBetween(from: number, to: number): LoopEvent[] {
@@ -361,8 +437,13 @@ export class Looper {
       }
     }
 
-    const hits = this.layerList.filter((layer) => this.audible(layer)).flatMap((layer) => layer.hits);
-    if (this.take !== null) hits.push(...this.take);
+    const playing = this.layerList.filter((layer) => this.audible(layer));
+    const hits = playing.flatMap((layer) => layer.hits);
+    const notes = playing.flatMap((layer) => layer.notes);
+    if (this.take !== null) {
+      hits.push(...this.take.hits);
+      notes.push(...this.take.notes);
+    }
 
     const length = this.loopBeats;
     const lastCycle = Math.floor(to / length);
@@ -374,23 +455,51 @@ export class Looper {
           events.push({ kind: "pad", pad: hit.pad, beat, velocity: hit.velocity });
         }
       }
+      for (const n of notes) {
+        if (cycle < n.firstCycle) continue;
+        const beat = cycle * length + n.beat;
+        if (beat >= from && beat < to) {
+          events.push({ kind: "note", sound: n.sound, note: n.note, beat, length: n.length, velocity: n.velocity });
+        }
+      }
     }
 
     return events.sort((a, b) => a.beat - b.beat);
   }
 
-  private commitTake(): void {
-    if (this.take !== null && this.take.length > 0) {
+  /** Ends the take at `now`; keys still held become notes up to now. */
+  private commitTake(now: number): void {
+    for (const held of this.held.values()) this.addNote(held, this.beatAt(now));
+    this.held.clear();
+    if (this.take !== null && this.take.hits.length + this.take.notes.length > 0) {
       this.remember();
       this.layerList.push({
         id: this.nextId++,
         name: `Layer ${this.nextNumber++}`,
-        hits: this.take,
+        ...this.take,
         muted: false,
         soloed: false,
       });
     }
     this.take = null;
+  }
+
+  /** Adds a held key, let go at beat `to`, to the take as a note. */
+  private addNote(held: HeldNote, to: number): void {
+    if (this.take === null) return;
+    const step = 1 / STEPS_PER_BEAT;
+    const raw = Math.max(0, to - held.from);
+    const start = this.quantize ? Math.round(held.from / step) * step : held.from;
+    const length = this.quantize ? Math.max(step, Math.round(raw / step) * step) : Math.max(MIN_NOTE_LENGTH, raw);
+    const cycle = Math.floor(start / this.loopBeats);
+    this.take.notes.push({
+      sound: held.sound,
+      note: held.note,
+      beat: start - cycle * this.loopBeats,
+      length: Math.min(length, this.loopBeats),
+      firstCycle: cycle + 1,
+      velocity: held.velocity,
+    });
   }
 
   /** Saves the layers before a change, for undo. Edits sharing `key` back to back save once. */

@@ -10,6 +10,8 @@ function recordedLooper(): Looper {
   looper.toggleRecord(0);
   looper.hit("kick", 4.05);
   looper.hit("snare", 6.05);
+  looper.noteOn("key:KeyA", "bass", 36, 5.05);
+  looper.noteOff("key:KeyA", 5.55);
   looper.toggleRecord(7.5);
   return looper;
 }
@@ -36,6 +38,7 @@ describe("saving and loading", () => {
       { pad: "kick", beat: 0, velocity: 0.5, firstCycle: 0 },
       { pad: "snare", beat: 2, velocity: 1, firstCycle: 0 },
     ]);
+    expect(restored.layers[0].notes).toEqual([{ sound: "bass", note: 36, beat: 1, length: 0.5, velocity: 1, firstCycle: 0 }]);
     expect(restored.running).toBe(false);
     expect(restored.canUndo).toBe(false);
   });
@@ -85,7 +88,32 @@ describe("saving and loading", () => {
     expect(session.kit).not.toHaveProperty("ghost");
     expect(session.loop).toMatchObject({ bpm: 240, bars: 2 });
     expect(session.loop!.layers).toEqual([
-      { name: "Mine", muted: false, soloed: false, hits: [{ pad: "kick", beat: 1, velocity: 1 }] },
+      { name: "Mine", muted: false, soloed: false, hits: [{ pad: "kick", beat: 1, velocity: 1 }], notes: [] },
     ]);
+  });
+
+  it("keeps only notes that fit", () => {
+    const session = parseSession(
+      JSON.stringify({
+        loop: {
+          bars: 1,
+          layers: [
+            {
+              name: "Tune",
+              hits: [],
+              notes: [
+                { sound: "lead", note: 64, beat: 1.5, length: 9, velocity: 0.5 },
+                { sound: "kazoo", note: 64, beat: 1, length: 1 },
+                { sound: "bass", note: 36.5, beat: 1, length: 1 },
+                { sound: "bass", note: 200, beat: 1, length: 1 },
+                { sound: "bass", note: 36, beat: 4, length: 1 },
+                { sound: "bass", note: 36, beat: 1, length: 0 },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+    expect(session.loop!.layers[0].notes).toEqual([{ sound: "lead", note: 64, beat: 1.5, length: 4, velocity: 0.5 }]);
   });
 });

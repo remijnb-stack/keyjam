@@ -1,23 +1,47 @@
 // The Layers side bar: a card per layer with a mini timeline of its hits and
-// mute, solo and delete buttons. Clicking a card opens it in the editor.
+// notes, and mute, solo and delete buttons. Clicking a card with drum hits
+// opens it in the editor. The WAV button exports the loop.
 
+import { soundRole } from "../instruments";
 import { PAD_BY_ID, type PadRow } from "../kit";
-import type { Hit, Looper } from "../looper/looper";
-import { button, h } from "./dom";
+import type { Looper, Recording } from "../looper/looper";
+import { button, h, keysOrTouch } from "./dom";
 
 export interface LayerHandlers {
   mute(id: number): void;
   solo(id: number): void;
   remove(id: number): void;
   open(id: number): void;
+  /** Export the loop as a WAV file. */
+  export(): void;
 }
 
 /** Lanes in the mini timeline, top to bottom, matching the pad rows. */
 const LANES: PadRow[] = ["fx", "hats", "toms", "core"];
 
-function miniTimeline(hits: readonly Hit[], loopBeats: number): { el: HTMLElement; playhead: HTMLElement } {
+/** The parts of a note inside the loop: one, or two when it runs past the end and wraps around. */
+function segments(beat: number, length: number, loopBeats: number): [number, number][] {
+  const end = beat + length;
+  return end <= loopBeats ? [[beat, length]] : [[beat, loopBeats - beat], [0, end - loopBeats]];
+}
+
+function miniTimeline({ hits, notes }: Readonly<Recording>, loopBeats: number): { el: HTMLElement; playhead: HTMLElement } {
   const playhead = h("span", { class: "mini-playhead" });
   const el = h("div", { class: "mini", "aria-hidden": "true" });
+  // Notes as bars, higher notes higher up.
+  const low = Math.min(...notes.map((n) => n.note));
+  const high = Math.max(...notes.map((n) => n.note));
+  for (const n of notes) {
+    const top = high === low ? 0.5 : 0.85 - (0.7 * (n.note - low)) / (high - low);
+    for (const [from, length] of segments(n.beat, n.length, loopBeats)) {
+      const bar = h("span", { class: `bar role-${soundRole(n.sound)}` });
+      bar.style.left = `${(from / loopBeats) * 100}%`;
+      bar.style.width = `${(length / loopBeats) * 100}%`;
+      bar.style.top = `${top * 100}%`;
+      bar.style.opacity = String(0.35 + 0.65 * n.velocity);
+      el.append(bar);
+    }
+  }
   for (const hit of hits) {
     const pad = PAD_BY_ID.get(hit.pad);
     if (!pad) continue;
@@ -35,15 +59,18 @@ export class LayersPanel {
   readonly el: HTMLElement;
   private readonly list: HTMLElement;
   private readonly count: HTMLElement;
+  private readonly exportButton: HTMLButtonElement;
+  private exporting = false;
   private playheads: HTMLElement[] = [];
 
   constructor(private readonly handlers: LayerHandlers) {
     this.count = h("span", { class: "count" });
     this.list = h("div", { class: "layer-list" });
+    this.exportButton = button("⤓ WAV", "Save one pass of the loop as a WAV file", () => handlers.export(), "small-text");
     this.el = h(
       "aside",
       { class: "layers-panel", "aria-label": "Layers" },
-      h("h2", {}, "Layers ", this.count),
+      h("div", { class: "layers-head" }, h("h2", {}, "Layers ", this.count), this.exportButton),
       this.list,
     );
   }
@@ -54,15 +81,17 @@ export class LayersPanel {
     this.playheads = [];
 
     for (const layer of looper.layers) {
-      const { el: mini, playhead } = miniTimeline(layer.hits, looper.loopBeats);
+      const { el: mini, playhead } = miniTimeline(layer, looper.loopBeats);
       this.playheads.push(playhead);
       const audible = looper.audible(layer);
+      // The editor edits drum hits; notes can't be edited yet.
+      const editable = layer.hits.length > 0;
       const card = h(
         "div",
         {
-          class: `layer-card${layer.id === editingId ? " editing" : ""}${audible ? "" : " silent"}`,
+          class: `layer-card${layer.id === editingId ? " editing" : ""}${audible ? "" : " silent"}${editable ? "" : " melody"}`,
           role: "button",
-          title: "Edit this layer",
+          title: editable ? "Edit this layer" : "Notes can't be edited yet",
         },
         h(
           "div",
@@ -78,11 +107,11 @@ export class LayersPanel {
         ),
         mini,
       );
-      card.addEventListener("click", () => this.handlers.open(layer.id));
+      if (editable) card.addEventListener("click", () => this.handlers.open(layer.id));
       cards.push(card);
     }
 
-    const take = looper.takeHits;
+    const take = looper.takeRecording;
     if (take !== null) {
       const { el: mini, playhead } = miniTimeline(take, looper.loopBeats);
       this.playheads.push(playhead);
@@ -97,10 +126,19 @@ export class LayersPanel {
     }
 
     if (cards.length === 0) {
-      cards.push(h("p", { class: "empty" }, "No layers yet. Press Space to record one."));
+      const hint = keysOrTouch("No layers yet. Press Space to record one.", "No layers yet. Tap Rec to record one.");
+      cards.push(h("p", { class: "empty" }, ...hint));
     }
     this.count.textContent = looper.layerCount > 0 ? String(looper.layerCount) : "";
+    this.exportButton.disabled = this.exporting || looper.layerCount === 0;
     this.list.replaceChildren(...cards);
+  }
+
+  /** Shows that an export is being made; the button is off meanwhile. */
+  setExporting(busy: boolean, looper: Looper): void {
+    this.exporting = busy;
+    this.exportButton.textContent = busy ? "Saving…" : "⤓ WAV";
+    this.exportButton.disabled = busy || looper.layerCount === 0;
   }
 
   /** Moves the playheads; `fraction` is the position in the loop (0..1), or null when stopped. */

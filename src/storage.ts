@@ -2,6 +2,7 @@
 // What comes back from storage is checked field by field: anything broken
 // or out of range is dropped or replaced by its default, never trusted.
 
+import { MAX_NOTE, MIN_NOTE, SYNTH_SOUND_IDS, type SynthSound } from "./instruments";
 import { copyKit, DEFAULT_KIT, type Kit } from "./kit";
 import { LOOP_BAR_OPTIONS, MAX_BPM, MIN_BPM, MIN_VELOCITY, BEATS_PER_BAR, type LoopBars, type SavedLoop } from "./looper/looper";
 import { cleanSettings, type SoundSettings } from "./sound";
@@ -17,6 +18,7 @@ type Json = Record<string, unknown>;
 const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);
 const num = (value: unknown, fallback: number) => (typeof value === "number" && Number.isFinite(value) ? value : fallback);
 const bool = (value: unknown, fallback: boolean) => (typeof value === "boolean" ? value : fallback);
+const velocity = (value: unknown) => Math.min(1, Math.max(MIN_VELOCITY, num(value, 1)));
 
 /** Every pad gets its saved sound if valid, otherwise its default. */
 export function parseKit(value: unknown): Kit {
@@ -51,13 +53,24 @@ export function parseLoop(value: unknown): SavedLoop | null {
       if (!isObject(hit) || typeof hit.pad !== "string" || !pads.has(hit.pad)) return [];
       const beat = num(hit.beat, -1);
       if (beat < 0 || beat >= loopBeats) return [];
-      return [{ pad: hit.pad, beat, velocity: Math.min(1, Math.max(MIN_VELOCITY, num(hit.velocity, 1))) }];
+      return [{ pad: hit.pad, beat, velocity: velocity(hit.velocity) }];
+    });
+    // Loops saved before piano mode have no notes.
+    const notes = (Array.isArray(layer.notes) ? layer.notes : []).flatMap((n) => {
+      if (!isObject(n) || typeof n.sound !== "string" || !SYNTH_SOUND_IDS.has(n.sound)) return [];
+      const note = num(n.note, -1);
+      const beat = num(n.beat, -1);
+      const length = num(n.length, -1);
+      if (!Number.isInteger(note) || note < MIN_NOTE || note > MAX_NOTE) return [];
+      if (beat < 0 || beat >= loopBeats || length <= 0) return [];
+      return [{ sound: n.sound as SynthSound, note, beat, length: Math.min(length, loopBeats), velocity: velocity(n.velocity) }];
     });
     layers.push({
       name: typeof layer.name === "string" ? layer.name.slice(0, 40) : `Layer ${layers.length + 1}`,
       muted: bool(layer.muted, false),
       soloed: bool(layer.soloed, false),
       hits,
+      notes,
     });
   }
 

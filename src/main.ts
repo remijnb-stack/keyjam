@@ -1,17 +1,22 @@
 import "./style.css";
-import { AudioEngine } from "./audio/engine";
+import { AudioEngine, type Mixer, type PlayingNote } from "./audio/engine";
 import { clampOffset, heardTime } from "./audio/latency";
 import { Scheduler } from "./audio/scheduler";
-import { actionForKey, type Action } from "./input/keyboard";
+import { encodeWav, foldTail } from "./audio/wav";
+import { actionForKey, type Action, type Mode } from "./input/keyboard";
+import { cOf, OCTAVES, SYNTH_SOUNDS, type SynthSound } from "./instruments";
 import { copyKit, DEFAULT_KIT, type Kit, PAD_BY_CODE, PAD_BY_ID, PAD_ROWS, PADS } from "./kit";
-import { Looper } from "./looper/looper";
-import { loadOffset, saveOffset } from "./settings";
+import { type LoopEvent, Looper } from "./looper/looper";
+import { loadKey, loadOffset, saveKey, saveOffset } from "./settings";
 import { cleanSettings } from "./sound";
 import { loadSession, saveSession } from "./storage";
+import { download } from "./ui/dom";
 import type { Param } from "./ui/sound";
 import { View } from "./ui/view";
 
 const SAVE_DELAY_MS = 400;
+/** Seconds rendered past the loop's end for an export, for sounds that ring on. */
+const EXPORT_TAIL = 3;
 
 const looper = new Looper();
 const session = loadSession();
@@ -24,6 +29,15 @@ let scheduler: Scheduler | null = null;
 let offsetMs = loadOffset();
 /** The pad whose sound the Sound block shows. */
 let selectedPad: string | null = null;
+/** Drums or piano: what the keys and the play area play. */
+let mode: Mode = "drums";
+/** The sound the piano plays, and the octave of its lowest C for each sound. */
+let synthSound: SynthSound = "lead";
+const octaves = Object.fromEntries(SYNTH_SOUNDS.map(({ id }) => [id, OCTAVES[id].start])) as Record<SynthSound, number>;
+/** The piano's root note and scale, remembered in this browser. */
+let musicalKey = loadKey();
+/** Synth notes held down now, by key or finger. */
+const held = new Map<string, { playing: PlayingNote; offset: number }>();
 
 const view = new View(
   document.querySelector<HTMLElement>("#app")!,
@@ -47,6 +61,7 @@ const view = new View(
       mute: (id) => edit(() => looper.toggleMute(id)),
       solo: (id) => edit(() => looper.toggleSolo(id)),
       remove: (id) => edit(() => looper.deleteLayer(id)),
+      export: () => void exportWav(),
     },
     editor: {
       toggle: (id, pad, step) => edit(() => looper.toggleStep(id, pad, step)),
@@ -65,11 +80,26 @@ const view = new View(
       },
       close: deselect,
     },
+    mode: setMode,
+    piano: {
+      press: noteOn,
+      release: noteOff,
+      octave: changeOctave,
+      sound: setSound,
+      key: (key) => {
+        musicalKey = key;
+        saveKey(key);
+        view.piano.showKey(key);
+      },
+    },
   },
   () => view.updateLayers(looper),
 );
 view.updateLayers(looper);
 view.showKit(kit, selectedPad);
+view.setMode(mode);
+showPiano();
+view.piano.showKey(musicalKey);
 
 // Saving: the kit and the loop are saved shortly after each change, and when the page goes away.
 
@@ -102,19 +132,55 @@ function boot(): void {
       looper,
       () => audio.ctx.currentTime,
       (event, time) => {
-        if (event.kind === "click") {
-          audio.click(event.accent, time);
-          return;
+        playEvent(audio, event, time);
+        const delayMs = (time - audio.ctx.currentTime) * 1000;
+        if (event.kind === "pad") view.flash(event.pad, delayMs);
+        if (event.kind === "note" && event.sound === synthSound) {
+          view.flashNote(event.note, delayMs, ((event.length * 60) / looper.bpm) * 1000);
         }
-        const pad = PAD_BY_ID.get(event.pad);
-        if (!pad) return;
-        audio.playPad(pad, kit[pad.id], time, event.velocity);
-        view.flash(pad.id, (time - audio.ctx.currentTime) * 1000);
       },
     );
     scheduler.start();
     requestAnimationFrame(frame);
   });
+}
+
+/** Plays one of the loop's sounds at `time`, on the speakers or into an export. */
+function playEvent(out: AudioEngine | Mixer, event: LoopEvent, time: number): void {
+  if (event.kind === "click") {
+    out.click(event.accent, time);
+  } else if (event.kind === "note") {
+    out.playNote(event.sound, event.note, time, (event.length * 60) / looper.bpm, event.velocity);
+  } else {
+    const pad = PAD_BY_ID.get(event.pad);
+    if (pad) out.playPad(pad, kit[pad.id], { time, velocity: event.velocity });
+  }
+}
+
+/**
+ * Saves one pass of the loop as it sounds now (muted layers stay silent, no
+ * metronome) as a WAV file. Sounds ringing past the end are folded back onto
+ * the start, so the file loops without a seam.
+ */
+async function exportWav(): Promise<void> {
+  const audio = engine;
+  if (!audio || looper.layerCount === 0) return;
+  const seconds = (looper.loopBeats * 60) / looper.bpm;
+  const name = `keyjam-${looper.bpm}bpm-${looper.bars}bar${looper.bars > 1 ? "s" : ""}.wav`;
+  view.setExporting(true, looper);
+  try {
+    const rendered = await audio.render(seconds + EXPORT_TAIL, (mixer) => {
+      for (const event of looper.loopEvents()) playEvent(mixer, event, (event.beat * 60) / looper.bpm);
+    });
+    const frames = Math.round(seconds * rendered.sampleRate);
+    const channels = [0, 1].map((c) => foldTail(rendered.getChannelData(c), frames));
+    download(new Blob([encodeWav(channels, rendered.sampleRate)], { type: "audio/wav" }), name);
+  } catch (error) {
+    console.error("Couldn't export the loop", error);
+    alert("Sorry, the loop couldn't be saved as a WAV file.");
+  } finally {
+    view.setExporting(false, looper);
+  }
 }
 
 /** Loads the samples the kit uses; pads whose sample fails are greyed out. */
@@ -137,7 +203,7 @@ function frame(): void {
 function preview(padId: string): void {
   const pad = PAD_BY_ID.get(padId);
   if (!engine || !pad) return;
-  engine.playPad(pad, kit[padId]);
+  engine.playPad(pad, kit[padId], { live: true });
   view.flash(padId);
 }
 
@@ -164,6 +230,58 @@ function kitChanged(): void {
   scheduleSave();
 }
 
+// Piano
+
+function setMode(next: Mode): void {
+  releaseAllNotes();
+  mode = next;
+  view.setMode(mode);
+}
+
+function showPiano(): void {
+  view.piano.show(synthSound, octaves[synthSound]);
+}
+
+/** Picks the instrument the piano plays. Held notes keep their own sound until let go. */
+function setSound(sound: SynthSound): void {
+  synthSound = sound;
+  showPiano();
+}
+
+function changeOctave(delta: number): void {
+  const { min, max } = OCTAVES[synthSound];
+  octaves[synthSound] = Math.min(max, Math.max(min, octaves[synthSound] + delta));
+  showPiano();
+}
+
+/** A piano key went down: `offset` semitones above the lowest C, held by `id` (a key or a finger). */
+function noteOn(id: string, offset: number, pressedAt: number): void {
+  if (!engine || held.has(id)) return;
+  void engine.ctx.resume();
+  const note = cOf(octaves[synthSound]) + offset;
+  const playing = engine.startNote(synthSound, note, { time: engine.liveTime(pressedAt), live: true });
+  held.set(id, { playing, offset });
+  looper.noteOn(id, synthSound, note, heardAt(pressedAt));
+  view.piano.setDown(offset, true);
+}
+
+function noteOff(id: string, releasedAt: number): void {
+  const key = held.get(id);
+  if (!engine || !key) return;
+  held.delete(id);
+  key.playing.release(engine.liveTime(releasedAt));
+  looper.noteOff(id, heardAt(releasedAt));
+  view.piano.setDown(key.offset, false);
+  if (looper.recording) view.updateLayers(looper);
+}
+
+/** Lets go of every note, so none keeps sounding when keys or fingers get lost. */
+function releaseAllNotes(): void {
+  const now = performance.now();
+  view.piano.releaseAll(now);
+  for (const id of [...held.keys()]) noteOff(id, now);
+}
+
 // Looper
 
 /** After the loop changes, drop what was booked ahead and book it again. */
@@ -188,8 +306,20 @@ function edit(change: () => void): void {
   refresh();
 }
 
+/** The audio-clock time the player was hearing at `pressedAt` (an event's timestamp), for recording. */
+function heardAt(pressedAt?: number): number {
+  const audio = engine!;
+  const now = audio.ctx.currentTime;
+  const handlerDelay = pressedAt === undefined ? 0 : (performance.now() - pressedAt) / 1000;
+  return heardTime({ now, handlerDelay, latency: audio.latency, offsetMs });
+}
+
 /** `pressedAt` is the key event's timestamp (performance.now() clock), if known. */
 function dispatch(action: Action, pressedAt?: number): void {
+  // Switching what the keys play needs no sound, so it works while sounds load.
+  if (action.type === "mode") return setMode(mode === "drums" ? "piano" : "drums");
+  if (action.type === "octave") return changeOctave(action.delta);
+  if (action.type === "sound") return setSound(action.sound);
   if (!engine || !scheduler) return;
   void engine.ctx.resume();
   const now = engine.ctx.currentTime;
@@ -198,14 +328,16 @@ function dispatch(action: Action, pressedAt?: number): void {
     case "pad": {
       const pad = PAD_BY_ID.get(action.padId);
       if (!pad) return;
-      engine.playPad(pad, kit[pad.id]);
+      engine.playPad(pad, kit[pad.id], { time: engine.liveTime(pressedAt), live: true });
       // Record the hit where the player meant it: at what they were hearing.
-      const handlerDelay = pressedAt === undefined ? 0 : (performance.now() - pressedAt) / 1000;
-      looper.hit(pad.id, heardTime({ now, handlerDelay, latency: engine.latency, offsetMs }));
+      looper.hit(pad.id, heardAt(pressedAt));
       view.flash(pad.id);
       if (looper.recording) view.updateLayers(looper);
       return;
     }
+    case "note":
+      // Played from the keyboard listener, which also sees the key go up.
+      return;
     case "select":
       selectedPad = action.padId;
       view.showKit(kit, selectedPad);
@@ -252,8 +384,24 @@ window.addEventListener("keydown", (event) => {
     boot();
     return;
   }
-  const action = actionForKey(event, (code) => PAD_BY_CODE.get(code)?.id);
+  const action = actionForKey(event, (code) => PAD_BY_CODE.get(code)?.id, mode);
   if (!action) return;
   event.preventDefault();
-  dispatch(action, event.timeStamp);
+  if (action.type === "note") noteOn(`key:${event.code}`, action.offset, event.timeStamp);
+  else dispatch(action, event.timeStamp);
+});
+
+window.addEventListener("keyup", (event) => noteOff(`key:${event.code}`, event.timeStamp));
+// Key-ups are lost when the window loses focus, so let go of everything then.
+window.addEventListener("blur", releaseAllNotes);
+
+// On a touch screen only the end of a tap allows sound to start, and a phone
+// may pause it while another app is in front. So try again then.
+function resumeAudio(): void {
+  if (engine && engine.ctx.state !== "running") void engine.ctx.resume();
+}
+window.addEventListener("pointerup", resumeAudio);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) releaseAllNotes();
+  else resumeAudio();
 });

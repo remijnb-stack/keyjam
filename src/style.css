@@ -13,6 +13,11 @@
   --row-hats: #f2df5b;
   --row-fx: #6fd3c4;
 
+  --bass: #b58cff;
+  --keys: #7fdc8f;
+  --lead: #ff7eb6;
+  --root: #ffc857;
+
   color-scheme: dark;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: var(--text);
@@ -54,6 +59,17 @@ h1 {
   color: var(--muted);
 }
 
+.mode-switch {
+  margin-left: auto;
+  align-self: center;
+}
+
+/* Drum mode shows the pads, piano mode the piano. */
+.app:not(.piano-mode) .piano,
+.app.piano-mode .pads {
+  display: none;
+}
+
 /* Controls */
 
 .controls {
@@ -78,10 +94,25 @@ button {
   border-radius: 8px;
   padding: 7px 12px;
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
-button:hover:not(:disabled) {
-  border-color: var(--muted);
+@media (hover: hover) {
+  button:hover:not(:disabled) {
+    border-color: var(--muted);
+  }
+}
+
+select {
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--text);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 8px;
+  cursor: pointer;
 }
 
 button:disabled {
@@ -267,7 +298,10 @@ button.record.on {
   justify-content: space-between;
   cursor: pointer;
   user-select: none;
-  touch-action: manipulation;
+  -webkit-user-select: none;
+  /* Fast taps never zoom or scroll the page. */
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .pad .key {
@@ -288,9 +322,11 @@ button.record.on {
   font-size: 0.85rem;
 }
 
-.pad-sound:hover .name {
-  color: var(--text);
-  text-decoration: underline;
+@media (hover: hover) {
+  .pad-sound:hover .name {
+    color: var(--text);
+    text-decoration: underline;
+  }
 }
 
 .pad .variant {
@@ -300,6 +336,20 @@ button.record.on {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* On touch screens: ✎ in the corner selects the pad, to change its sound. */
+.pad .pad-edit {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: 1.1rem;
 }
 
 .pad.selected {
@@ -461,6 +511,13 @@ kbd {
   gap: 6px;
 }
 
+.layers-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .layers-panel .count {
   color: var(--muted);
   font-weight: 400;
@@ -489,8 +546,10 @@ kbd {
   cursor: pointer;
 }
 
-.layer-card:hover {
-  border-color: var(--muted);
+@media (hover: hover) {
+  .layer-card:hover {
+    border-color: var(--muted);
+  }
 }
 
 .layer-card.editing {
@@ -552,6 +611,34 @@ kbd {
   border-radius: 6px;
   background: var(--bg);
   overflow: hidden;
+}
+
+.mini .bar {
+  position: absolute;
+  height: 3px;
+  min-width: 3px;
+  margin-top: -1.5px;
+  border-radius: 2px;
+  background: var(--synth);
+}
+
+/* Each instrument is colored by what it's for: bass, keys (chords) or lead. */
+.mini .bar.role-bass,
+.piano[data-role="bass"] {
+  --synth: var(--bass);
+}
+
+.mini .bar.role-keys,
+.piano[data-role="keys"] {
+  --synth: var(--keys);
+}
+
+.mini .bar.role-lead {
+  --synth: var(--lead);
+}
+
+.layer-card.melody {
+  cursor: default;
 }
 
 .mini .dot {
@@ -678,8 +765,10 @@ kbd {
   box-shadow: -2px 0 0 var(--muted);
 }
 
-.cell:hover {
-  outline: 1px solid var(--muted);
+@media (hover: hover) {
+  .cell:hover {
+    outline: 1px solid var(--muted);
+  }
 }
 
 /* A hit: the fill height shows its volume. */
@@ -873,4 +962,247 @@ button.variant.on {
 .slider-value {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+/* Keyboard or touch screen: texts and controls for one only */
+
+@media (hover: hover), (pointer: fine), (pointer: none) {
+  .touch-only {
+    display: none !important;
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .keys-only {
+    display: none !important;
+  }
+
+  /* No pull-to-refresh while playing. */
+  html {
+    overscroll-behavior-y: none;
+  }
+
+  /* Without the key letter, the sound's name is the pad's label. */
+  .pad {
+    justify-content: flex-end;
+  }
+
+  .pad .name {
+    color: var(--text);
+    font-size: 0.9rem;
+  }
+}
+
+/* Phone held upright: the play controls, beat display and pads fill the
+   screen; loop length, quantize, Clear and the side bar are below. */
+
+.app.phone {
+  padding: 0 12px 32px;
+}
+
+.stage {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100vh;
+  height: 100svh;
+  min-height: 540px;
+  padding: 12px 0;
+}
+
+.stage h1 {
+  font-size: 1.2rem;
+}
+
+.stage .controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.stage .controls button,
+.more button {
+  min-height: 44px;
+}
+
+.stage .controls button.small {
+  width: 44px;
+}
+
+.stage .transport {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.stage .timeline {
+  padding: 8px 10px;
+  gap: 6px;
+}
+
+.stage .beat {
+  padding: 4px 0;
+}
+
+.stage .pads {
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.stage .pad {
+  aspect-ratio: auto;
+}
+
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Piano */
+
+.piano {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  --synth: var(--lead);
+}
+
+.piano-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.piano-range {
+  min-width: 84px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.piano-keys {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.piano-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--whites), minmax(0, 1fr));
+  gap: 3px;
+  height: 220px;
+}
+
+.piano-key {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 2px;
+  padding-bottom: 8px;
+  border-radius: 0 0 8px 8px;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.piano-key.white {
+  background: #e4e6ec;
+  color: #4a4f5c;
+}
+
+/* A black key sits on the line after the `--at`-th white key. */
+.piano-key.black {
+  position: absolute;
+  top: 0;
+  left: calc(100% * var(--at) / var(--whites));
+  width: calc(100% / var(--whites) * 0.62);
+  height: 60%;
+  transform: translateX(-50%);
+  z-index: 1;
+  background: #2c303b;
+  border: 1px solid #0b0c10;
+  color: #b4b9c6;
+}
+
+/* Keys outside the scale are dimmed; the root has its own color. */
+.piano-key.white.out {
+  background: #8d919c;
+  color: #3a3e48;
+}
+
+.piano-key.black.out {
+  background: #121318;
+  color: #5b606d;
+}
+
+.piano-key.white.root {
+  background: color-mix(in srgb, var(--root) 60%, #e4e6ec);
+}
+
+.piano-key.black.root {
+  background: color-mix(in srgb, var(--root) 55%, #2c303b);
+  color: #0b0c10;
+}
+
+.piano-key .letter {
+  font-weight: 600;
+}
+
+.piano-key.lit.white {
+  background: color-mix(in srgb, var(--synth) 45%, #d9dbe3);
+}
+
+.piano-key.lit.black {
+  background: color-mix(in srgb, var(--synth) 55%, #23262f);
+}
+
+.piano-key.down.white {
+  background: var(--synth);
+  color: #0b0c10;
+}
+
+.piano-key.down.black {
+  background: var(--synth);
+  color: #0b0c10;
+}
+
+/* On a phone the piano fills the space under the controls, two rows high. */
+.stage .piano {
+  flex: 1;
+  min-height: 0;
+}
+
+.stage .piano-keys {
+  flex: 1;
+  min-height: 0;
+}
+
+.stage .piano-row {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.stage .piano-bar button {
+  min-height: 40px;
+}
+
+.stage .piano-bar button.small {
+  width: 44px;
+}
+
+.stage .piano-bar select {
+  min-height: 40px;
 }

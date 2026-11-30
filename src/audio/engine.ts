@@ -1,49 +1,207 @@
-// Plays the kit and the metronome through Web Audio. Every sound can be
-// scheduled at an exact time on the audio clock, which keeps loops tight.
+// Plays the kit, the synth and the metronome through Web Audio. Every sound
+// can be scheduled at an exact time on the audio clock, which keeps loops tight.
+// A Mixer plays into one audio context: the speakers, or an offline render
+// when a loop is exported.
 
+import { PATCHES, type SynthSound } from "../instruments";
 import type { Pad } from "../kit";
 import { SAMPLE_BY_ID } from "../library";
 import { cutoffHz, lengthEnvelope, playbackRate, type SoundSettings } from "../sound";
+import { LiveTiming } from "./liveTiming";
 import { softClipCurve } from "./softClip";
+import { releaseSynth, startSynth } from "./synth";
 
 const MASTER_VOLUME = 0.8;
 /** The clipper handles peaks up to this many times full scale. */
 const CLIP_RANGE = 2;
 
 interface Voice {
-  source: AudioScheduledSourceNode;
+  sources: AudioScheduledSourceNode[];
+  /** Every node, disconnected once the sound has ended. */
+  nodes: AudioNode[];
+  /** The sound's volume, for choking. */
   gain: GainNode;
-  filter?: BiquadFilterNode;
   start: number;
   choke?: string;
+  /** Played with a key or tap: never cancelled along with the loop's booked sounds. */
+  live: boolean;
 }
 
+export interface PlayOptions {
+  /** Audio-clock time to start; now when left out. */
+  time?: number;
+  /** 0..1 of the sound's volume. */
+  velocity?: number;
+  /** Played with a key or tap, not booked by the loop. */
+  live?: boolean;
+}
+
+/** A synth note that sounds until it is released. */
+export interface PlayingNote {
+  release(at: number): void;
+}
+
+/** Decoded samples by library id; null when loading failed. */
+type Buffers = Map<string, AudioBuffer | null>;
+
+/** Plays sounds into one audio context, through a soft clipper. */
+export class Mixer {
+  private readonly out: AudioNode;
+  private readonly voices = new Set<Voice>();
+
+  constructor(
+    readonly ctx: BaseAudioContext,
+    private readonly buffers: Buffers,
+    /** Called for a sample that isn't loaded yet. */
+    private readonly missing: (sampleId: string) => void = () => {},
+  ) {
+    // Stacked layers can peak above full scale. A soft clipper rounds those
+    // peaks off without the ~6 ms look-ahead delay a compressor adds.
+    const master = ctx.createGain();
+    master.gain.value = MASTER_VOLUME / CLIP_RANGE;
+    const clipper = ctx.createWaveShaper();
+    clipper.curve = softClipCurve(2048, CLIP_RANGE);
+    clipper.oversample = "none";
+    master.connect(clipper).connect(ctx.destination);
+    this.out = master;
+  }
+
+  /**
+   * Plays a pad's sound now, or at `time` on the audio clock. A sample that
+   * isn't loaded yet is skipped (and reported as missing).
+   */
+  playPad(pad: Pad, sound: SoundSettings, { time = this.ctx.currentTime, velocity = 1, live = false }: PlayOptions = {}): void {
+    const buffer = this.buffers.get(sound.sample);
+    if (!buffer) {
+      if (buffer === undefined) this.missing(sound.sample);
+      return;
+    }
+    if (pad.choke) this.choke(pad.choke, time);
+
+    const source = this.ctx.createBufferSource();
+    source.buffer = buffer;
+    const rate = playbackRate(sound.pitch);
+    source.playbackRate.value = rate;
+
+    const gain = this.ctx.createGain();
+    const volume = sound.volume * velocity;
+    gain.gain.value = volume;
+    const envelope = lengthEnvelope(buffer.duration, rate, sound.length);
+    if (envelope) {
+      gain.gain.setValueAtTime(volume, time + envelope.fadeAt);
+      gain.gain.linearRampToValueAtTime(0, time + envelope.stopAt);
+    }
+
+    let filter: BiquadFilterNode | undefined;
+    if (sound.tone < 1) {
+      filter = this.ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = cutoffHz(sound.tone);
+      source.connect(filter).connect(gain);
+    } else {
+      source.connect(gain);
+    }
+    gain.connect(this.out);
+    source.start(time);
+    if (envelope) source.stop(time + envelope.stopAt + 0.01);
+    const nodes: AudioNode[] = filter ? [source, filter, gain] : [source, gain];
+    this.track({ sources: [source], nodes, gain, start: time, choke: pad.choke, live });
+  }
+
+  /** Starts a synth note; it sounds until it is released. */
+  startNote(sound: SynthSound, note: number, { time = this.ctx.currentTime, velocity = 1, live = false }: PlayOptions = {}): PlayingNote {
+    const patch = PATCHES[sound];
+    const nodes = startSynth(this.ctx, this.out, patch, note, time, velocity);
+    this.track({ sources: nodes.sources, nodes: nodes.all, gain: nodes.envelope, start: time, live });
+    let released = false;
+    return {
+      release: (at) => {
+        if (released) return;
+        released = true;
+        releaseSynth(nodes, patch, Math.max(at, time));
+      },
+    };
+  }
+
+  /** A synth note of a known length (seconds), as the loop plays it. */
+  playNote(sound: SynthSound, note: number, time: number, duration: number, velocity = 1): void {
+    this.startNote(sound, note, { time, velocity }).release(time + duration);
+  }
+
+  /** A short metronome blip; higher on the first beat of a bar. */
+  click(accent: boolean, time: number): void {
+    const osc = this.ctx.createOscillator();
+    osc.frequency.value = accent ? 1760 : 1320;
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0, time);
+    gain.gain.linearRampToValueAtTime(accent ? 0.35 : 0.22, time + 0.002);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + 0.05);
+    osc.connect(gain).connect(this.out);
+    osc.start(time);
+    osc.stop(time + 0.06);
+    this.track({ sources: [osc], nodes: [osc, gain], gain, start: time, live: false });
+  }
+
+  /** Cancels the loop's sounds booked after `time` that haven't started yet. */
+  cancelAfter(time: number): void {
+    for (const voice of this.voices) {
+      if (voice.start > time && !voice.live) {
+        for (const source of voice.sources) source.stop();
+        this.voices.delete(voice);
+      }
+    }
+  }
+
+  /** Keeps a started sound until it ends, then disconnects it. */
+  private track(voice: Voice): void {
+    voice.sources[0].onended = () => {
+      for (const node of voice.nodes) node.disconnect();
+      this.voices.delete(voice);
+    };
+    this.voices.add(voice);
+  }
+
+  /** Fades out earlier sounds in the group at `time`. */
+  private choke(group: string, time: number): void {
+    for (const voice of this.voices) {
+      if (voice.choke !== group || voice.start >= time) continue;
+      voice.gain.gain.cancelScheduledValues(time);
+      voice.gain.gain.setTargetAtTime(0, time, 0.008);
+      for (const source of voice.sources) source.stop(time + 0.05);
+    }
+  }
+}
+
+/** The speakers: loads samples, plays through a Mixer, and renders loops offline. */
 export class AudioEngine {
   readonly ctx: AudioContext;
-  private readonly out: AudioNode;
-  /** Decoded samples by library id; null when loading failed. */
-  private readonly buffers = new Map<string, AudioBuffer | null>();
+  private readonly buffers: Buffers = new Map();
   private readonly loading = new Map<string, Promise<AudioBuffer | null>>();
-  private voices = new Set<Voice>();
+  private readonly mixer: Mixer;
+  private readonly live = new LiveTiming();
 
   /** `baseUrl` is where the sample files are, ending in a slash. */
   constructor(private readonly baseUrl: string) {
     // 0 asks for the smallest audio buffer the device allows.
     this.ctx = new AudioContext({ latencyHint: 0 });
-    // Stacked layers can peak above full scale. A soft clipper rounds those
-    // peaks off without the ~6 ms look-ahead delay a compressor adds.
-    const master = this.ctx.createGain();
-    master.gain.value = MASTER_VOLUME / CLIP_RANGE;
-    const clipper = this.ctx.createWaveShaper();
-    clipper.curve = softClipCurve(2048, CLIP_RANGE);
-    clipper.oversample = "none";
-    master.connect(clipper).connect(this.ctx.destination);
-    this.out = master;
+    // A sample that isn't loaded yet starts loading and plays from the next hit.
+    this.mixer = new Mixer(this.ctx, this.buffers, (sampleId) => void this.load(sampleId));
   }
 
   /** Seconds between playing a sound and hearing it, as far as the browser knows. */
   get latency(): number {
     return (this.ctx.baseLatency || 0) + (this.ctx.outputLatency || 0);
+  }
+
+  /**
+   * Audio-clock time to play a key press or tap made at `pressedAt`
+   * (performance.now() clock): a steady time after it, see LiveTiming.
+   */
+  liveTime(pressedAt?: number): number {
+    const now = this.ctx.currentTime;
+    if (pressedAt === undefined || typeof this.ctx.getOutputTimestamp !== "function") return now;
+    const { contextTime = 0, performanceTime = 0 } = this.ctx.getOutputTimestamp();
+    return this.live.timeFor(pressedAt, now, { contextTime, performanceTime }, this.latency);
   }
 
   /** Loads a sample once and keeps it. Resolves to null if it can't be loaded. */
@@ -74,88 +232,34 @@ export class AudioEngine {
     return this.buffers.get(sampleId) === null;
   }
 
-  /**
-   * Plays a pad's sound now, or at `time` on the audio clock, at `velocity`
-   * (0..1) of its volume. A sample that isn't loaded yet starts loading and
-   * plays from the next hit.
-   */
-  playPad(pad: Pad, sound: SoundSettings, time = this.ctx.currentTime, velocity = 1): void {
-    const buffer = this.buffers.get(sound.sample);
-    if (!buffer) {
-      if (buffer === undefined) void this.load(sound.sample);
-      return;
-    }
-    if (pad.choke) this.choke(pad.choke, time);
-
-    const source = this.ctx.createBufferSource();
-    source.buffer = buffer;
-    const rate = playbackRate(sound.pitch);
-    source.playbackRate.value = rate;
-
-    const gain = this.ctx.createGain();
-    const volume = sound.volume * velocity;
-    gain.gain.value = volume;
-    const envelope = lengthEnvelope(buffer.duration, rate, sound.length);
-    if (envelope) {
-      gain.gain.setValueAtTime(volume, time + envelope.fadeAt);
-      gain.gain.linearRampToValueAtTime(0, time + envelope.stopAt);
-    }
-
-    let filter: BiquadFilterNode | undefined;
-    if (sound.tone < 1) {
-      filter = this.ctx.createBiquadFilter();
-      filter.type = "lowpass";
-      filter.frequency.value = cutoffHz(sound.tone);
-      source.connect(filter).connect(gain);
-    } else {
-      source.connect(gain);
-    }
-    gain.connect(this.out);
-    this.start({ source, gain, filter, start: time, choke: pad.choke });
-    if (envelope) source.stop(time + envelope.stopAt + 0.01);
+  playPad(pad: Pad, sound: SoundSettings, options?: PlayOptions): void {
+    this.mixer.playPad(pad, sound, options);
   }
 
-  /** A short metronome blip; higher on the first beat of a bar. */
+  startNote(sound: SynthSound, note: number, options?: PlayOptions): PlayingNote {
+    return this.mixer.startNote(sound, note, options);
+  }
+
+  playNote(sound: SynthSound, note: number, time: number, duration: number, velocity?: number): void {
+    this.mixer.playNote(sound, note, time, duration, velocity);
+  }
+
   click(accent: boolean, time: number): void {
-    const osc = this.ctx.createOscillator();
-    osc.frequency.value = accent ? 1760 : 1320;
-    const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(0, time);
-    gain.gain.linearRampToValueAtTime(accent ? 0.35 : 0.22, time + 0.002);
-    gain.gain.exponentialRampToValueAtTime(0.001, time + 0.05);
-    osc.connect(gain).connect(this.out);
-    this.start({ source: osc, gain, start: time });
-    osc.stop(time + 0.06);
+    this.mixer.click(accent, time);
   }
 
-  /** Cancels sounds scheduled after `time` that haven't started yet. */
   cancelAfter(time: number): void {
-    for (const voice of this.voices) {
-      if (voice.start > time) {
-        voice.source.stop();
-        this.voices.delete(voice);
-      }
-    }
+    this.mixer.cancelAfter(time);
   }
 
-  private start(voice: Voice): void {
-    voice.source.onended = () => {
-      voice.source.disconnect();
-      voice.filter?.disconnect();
-      voice.gain.disconnect();
-      this.voices.delete(voice);
-    };
-    voice.source.start(voice.start);
-    this.voices.add(voice);
-  }
-
-  /** Fades out earlier sounds in the group at `time`. */
-  private choke(group: string, time: number): void {
-    for (const voice of this.voices) {
-      if (voice.choke !== group || voice.start >= time) continue;
-      voice.gain.gain.cancelScheduledValues(time);
-      voice.gain.gain.setTargetAtTime(0, time, 0.008);
-      voice.source.stop(time + 0.05);
-    }
+  /**
+   * Renders `seconds` of stereo sound offline, with the samples loaded so
+   * far. `book` schedules the sounds on a Mixer of its own, from time 0.
+   */
+  render(seconds: number, book: (mixer: Mixer) => void): Promise<AudioBuffer> {
+    const rate = this.ctx.sampleRate;
+    const ctx = new OfflineAudioContext(2, Math.ceil(seconds * rate), rate);
+    book(new Mixer(ctx, this.buffers));
+    return ctx.startRendering();
   }
 }
