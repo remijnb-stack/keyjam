@@ -113,10 +113,10 @@ each merged when its checks pass.
       it was, instead of staying silent
 
 **Shape the instrument (v2e)**
-- [ ] In piano mode the *Sound* block shows the chosen instrument with
+- [x] In piano mode the *Sound* block shows the chosen instrument with
       sliders: Tone (dull to bright), Attack (soft start), Release (ring on
       after letting go) and Volume. Double-click resets a slider
-- [ ] Settings belong to the instrument, so recorded notes follow them, as
+- [x] Settings belong to the instrument, so recorded notes follow them, as
       with the pads. Saved in the browser, with *Reset* per instrument
 
 **Later**

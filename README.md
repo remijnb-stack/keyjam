@@ -58,6 +58,18 @@ They're all made by a small synth in the browser, so there's nothing to
 download. Notes and the keys they light up are colored by what the
 instrument is for: purple for bass, green for chords, pink for leads.
 
+In piano mode the **Sound** block in the side bar shows the instrument you
+play, to shape it:
+
+- **Tone**: duller or brighter (0% is the instrument as made).
+- **Attack**: how fast a note comes in, from a hard 2 ms to a slow 2 s swell.
+- **Release**: how long a note rings on after you let go.
+- **Volume**.
+
+Double-click a slider to reset it; **Reset** puts the instrument back to how
+it was made. As with the pads, the settings belong to the instrument, so
+notes you already recorded follow them. They're remembered in this browser.
+
 Pick a root note and a scale (major, minor or minor pentatonic) above the
 piano. Keys in the scale are bright and the root is yellow; the other keys
 are dimmed but still play. It starts in A minor pentatonic, where any keys
@@ -128,8 +140,8 @@ line showing where they really are.
 **Quantize 1/16** snaps what you record to the nearest 1/16 note, so loops
 sound tight even when your timing isn't. Turn it off to keep your exact timing.
 
-Your kit and your last loop (layers, hit volumes, mute and solo, tempo, loop
-length) are saved in this browser, so they're still there after a reload.
+Your kit, your instruments and your last loop (layers, hit volumes, mute and
+solo, tempo, loop length) are saved in this browser, so they're still there after a reload.
 
 ## Saving a loop as a file
 
@@ -169,10 +181,11 @@ Vite + TypeScript, no framework. Sound runs on the Web Audio API.
   and corrects recorded hits for latency (`latency.ts`).
 - `src/input/keyboard.ts` maps keys to actions; `src/kit.ts` defines the pads and the
   default kit, `src/library.ts` the samples, `src/sound.ts` a pad's sound settings.
-- `src/instruments.ts` has the notes and the synth instruments; `src/audio/synth.ts` plays
+- `src/instruments.ts` has the notes and the synth instruments, `src/synthSettings.ts` how
+  the player shaped them; `src/audio/synth.ts` plays
   a synth note, `src/audio/liveTiming.ts` keeps live playing evenly timed.
 - `src/storage.ts` saves the kit and loop in the browser and checks what it reads back.
-- `src/ui/view.ts` draws the screen; `sound.ts` and `layers.ts` are the side bar,
+- `src/ui/view.ts` draws the screen; `sound.ts`, `instrument.ts` and `layers.ts` are the side bar,
   `editor.ts` the grid, `piano.ts` the piano.
 
 Merging to `main` publishes the site to GitHub Pages. Plans are in

@@ -3,7 +3,7 @@
 // A Mixer plays into one audio context: the speakers, or an offline render
 // when a loop is exported.
 
-import { PATCHES, type SynthSound } from "../instruments";
+import type { Patch } from "../instruments";
 import type { Pad } from "../kit";
 import { SAMPLE_BY_ID } from "../library";
 import { cutoffHz, lengthEnvelope, playbackRate, type SoundSettings } from "../sound";
@@ -108,9 +108,8 @@ export class Mixer {
     this.track({ sources: [source], nodes, gain, start: time, choke: pad.choke, live });
   }
 
-  /** Starts a synth note; it sounds until it is released. */
-  startNote(sound: SynthSound, note: number, { time = this.ctx.currentTime, velocity = 1, live = false }: PlayOptions = {}): PlayingNote {
-    const patch = PATCHES[sound];
+  /** Starts a synth note with `patch` (an instrument as the player shaped it); it sounds until it is released. */
+  startNote(patch: Patch, note: number, { time = this.ctx.currentTime, velocity = 1, live = false }: PlayOptions = {}): PlayingNote {
     const nodes = startSynth(this.ctx, this.out, patch, note, time, velocity);
     this.track({ sources: nodes.sources, nodes: nodes.all, gain: nodes.envelope, start: time, live });
     let released = false;
@@ -124,8 +123,8 @@ export class Mixer {
   }
 
   /** A synth note of a known length (seconds), as the loop plays it. */
-  playNote(sound: SynthSound, note: number, time: number, duration: number, velocity = 1): void {
-    this.startNote(sound, note, { time, velocity }).release(time + duration);
+  playNote(patch: Patch, note: number, time: number, duration: number, velocity = 1): void {
+    this.startNote(patch, note, { time, velocity }).release(time + duration);
   }
 
   /** A short metronome blip; higher on the first beat of a bar. */
@@ -236,12 +235,12 @@ export class AudioEngine {
     this.mixer.playPad(pad, sound, options);
   }
 
-  startNote(sound: SynthSound, note: number, options?: PlayOptions): PlayingNote {
-    return this.mixer.startNote(sound, note, options);
+  startNote(patch: Patch, note: number, options?: PlayOptions): PlayingNote {
+    return this.mixer.startNote(patch, note, options);
   }
 
-  playNote(sound: SynthSound, note: number, time: number, duration: number, velocity?: number): void {
-    this.mixer.playNote(sound, note, time, duration, velocity);
+  playNote(patch: Patch, note: number, time: number, duration: number, velocity?: number): void {
+    this.mixer.playNote(patch, note, time, duration, velocity);
   }
 
   click(accent: boolean, time: number): void {

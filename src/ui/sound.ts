@@ -6,6 +6,7 @@ import { DEFAULT_KIT, type Kit, PAD_BY_ID } from "../kit";
 import { FAMILIES, type Family, GROUPS, type GroupId, KNOB_POSITIONS, SAMPLE_BY_ID, type Sample, sampleLabel } from "../library";
 import { MIN_LENGTH, PITCH_RANGE, type SoundSettings } from "../sound";
 import { button, h, keysOrTouch, setText } from "./dom";
+import { percent, type Slider, slider } from "./slider";
 
 export type Param = "pitch" | "tone" | "length" | "volume";
 
@@ -17,17 +18,10 @@ export interface SoundHandlers {
   close(): void;
 }
 
-interface Slider {
+interface PadSlider {
   param: Param;
-  input: HTMLInputElement;
-  value: HTMLElement;
-  /** Slider position → setting, and back. */
-  toSetting(position: number): number;
-  toPosition(setting: number): number;
-  format(setting: number): string;
+  slider: Slider;
 }
-
-const percent = (v: number) => `${Math.round(v * 100)}%`;
 
 export class SoundPanel {
   readonly el: HTMLElement;
@@ -37,7 +31,7 @@ export class SoundPanel {
   private readonly body: HTMLElement;
   private readonly chips = new Map<GroupId, HTMLButtonElement>();
   private readonly variants: HTMLElement;
-  private readonly sliders: Slider[];
+  private readonly sliders: PadSlider[];
   private padId: string | null = null;
   /** Variant buttons by sample id, to mark the current one. */
   private sampleButtons = new Map<string, HTMLButtonElement>();
@@ -71,7 +65,7 @@ export class SoundPanel {
       { class: "sound-body" },
       chipRow,
       this.variants,
-      h("div", { class: "sliders" }, ...this.sliders.map((s) => s.input.parentElement!)),
+      h("div", { class: "sliders" }, ...this.sliders.map((s) => s.slider.el)),
     );
 
     this.el = h(
@@ -111,11 +105,7 @@ export class SoundPanel {
     }
     for (const [id, el] of this.sampleButtons) el.classList.toggle("on", id === sound.sample);
 
-    for (const slider of this.sliders) {
-      const setting = sound[slider.param];
-      if (document.activeElement !== slider.input) slider.input.value = String(slider.toPosition(setting));
-      setText(slider.value, slider.format(setting));
-    }
+    for (const { param, slider } of this.sliders) slider.show(sound[param]);
   }
 
   private showGroup(group: GroupId): void {
@@ -176,23 +166,23 @@ export class SoundPanel {
     toSetting: (position: number) => number,
     toPosition: (setting: number) => number,
     format: (setting: number) => string,
-  ): Slider {
-    const input = h("input", { type: "range", min: String(min), max: String(max), step: "1", "aria-label": label });
-    // Keep keyboard focus off the slider, so the keys keep playing pads.
-    input.tabIndex = -1;
-    const value = h("output", { class: "slider-value" });
-    h("label", { class: "slider", title: "Double-click to reset" }, h("span", { class: "slider-label" }, label), input, value);
-    const slider: Slider = { param, input, value, toSetting, toPosition, format };
-    input.addEventListener("input", () => {
-      if (this.padId) this.handlers.set(this.padId, param, toSetting(Number(input.value)));
+  ): PadSlider {
+    const control = slider({
+      label,
+      min,
+      max,
+      toSetting,
+      toPosition,
+      format,
+      change: (setting) => {
+        if (this.padId) this.handlers.set(this.padId, param, setting);
+      },
+      reset: () => {
+        if (!this.padId) return;
+        const fallback: SoundSettings = DEFAULT_KIT[this.padId];
+        this.handlers.set(this.padId, param, fallback[param]);
+      },
     });
-    input.addEventListener("change", () => input.blur());
-    input.addEventListener("dblclick", () => {
-      if (!this.padId) return;
-      const fallback: SoundSettings = DEFAULT_KIT[this.padId];
-      input.blur();
-      this.handlers.set(this.padId, param, fallback[param]);
-    });
-    return slider;
+    return { param, slider: control };
   }
 }

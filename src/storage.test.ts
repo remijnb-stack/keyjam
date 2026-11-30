@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_KIT } from "./kit";
 import { Looper } from "./looper/looper";
 import { parseSession } from "./storage";
+import { DEFAULT_INSTRUMENTS, RELEASE_RANGE } from "./synthSettings";
 
 function recordedLooper(): Looper {
   const looper = new Looper();
@@ -115,5 +116,26 @@ describe("saving and loading", () => {
       }),
     );
     expect(session.loop!.layers[0].notes).toEqual([{ sound: "lead", note: 64, beat: 1.5, length: 4, velocity: 0.5 }]);
+  });
+
+  it("keeps each instrument's settings, checked, and defaults for the rest", () => {
+    const session = parseSession(
+      JSON.stringify({
+        instruments: {
+          pad: { tone: 0.2, attack: 1.5, release: 3, volume: 0.6 },
+          lead: { tone: 7, attack: "slow", release: -1 },
+          kazoo: { tone: 0 },
+          bass: "loud",
+        },
+      }),
+    );
+    expect(session.instruments.pad).toEqual({ tone: 0.2, attack: 1.5, release: 3, volume: 0.6 });
+    expect(session.instruments.lead).toEqual({ ...DEFAULT_INSTRUMENTS.lead, tone: 1, release: RELEASE_RANGE.min });
+    expect(session.instruments.bass).toEqual(DEFAULT_INSTRUMENTS.bass);
+    expect(session.instruments).not.toHaveProperty("kazoo");
+  });
+
+  it("gives sessions saved before the instrument settings the instruments as made", () => {
+    expect(parseSession(JSON.stringify({ kit: {} })).instruments).toEqual(DEFAULT_INSTRUMENTS);
   });
 });
