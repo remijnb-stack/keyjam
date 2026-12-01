@@ -68,8 +68,14 @@ const view = new View(
       remove: (id) => edit(() => looper.deleteLayer(id)),
       export: () => void exportWav(),
     },
+    addLayer: () => {
+      let id: number | null = null;
+      edit(() => (id = looper.addLayer()));
+      return id;
+    },
     editor: {
       toggle: (id, pad, step) => edit(() => looper.toggleStep(id, pad, step)),
+      preview,
       velocity: (id, pad, step, delta) => edit(() => looper.changeVelocity(id, pad, step, delta)),
       endEdit: () => looper.endEdit(),
     },

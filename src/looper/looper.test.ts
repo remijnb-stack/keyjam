@@ -532,3 +532,63 @@ describe("loading a beat", () => {
     expect(looper.layers.map((l) => l.name)).toEqual(["Kick", "Bass"]);
   });
 });
+
+describe("adding an empty layer (+ Layer)", () => {
+  it("adds an empty layer with the next name and returns its id", () => {
+    const looper = loopWithLayer();
+    const id = looper.addLayer();
+    expect(id).not.toBeNull();
+    expect(looper.layers.map((l) => l.name)).toEqual(["Layer 1", "Layer 2"]);
+    const layer = looper.layer(id!)!;
+    expect(layer.hits).toEqual([]);
+    expect(layer.notes).toEqual([]);
+    expect(layer.muted).toBe(false);
+    expect(layer.soloed).toBe(false);
+  });
+
+  it("works while stopped, and the empty layer can be filled from the grid", () => {
+    const looper = new Looper();
+    const id = looper.addLayer()!;
+    looper.toggleStep(id, "kick", 0);
+    expect(looper.layer(id)!.hits).toHaveLength(1);
+  });
+
+  it("does nothing while recording", () => {
+    const looper = recordingLooper();
+    expect(looper.addLayer()).toBeNull();
+    expect(looper.layerCount).toBe(0);
+  });
+
+  it("is one undo step", () => {
+    const looper = new Looper();
+    looper.addLayer();
+    looper.undo(0);
+    expect(looper.layerCount).toBe(0);
+    expect(looper.canUndo).toBe(false);
+    expect(looper.addLayer()).not.toBeNull();
+    expect(looper.layers[0].name).toBe("Layer 1");
+  });
+
+  it("is kept when saved and loaded", () => {
+    const looper = new Looper();
+    looper.addLayer();
+    const copy = new Looper();
+    copy.importLoop(looper.exportLoop());
+    expect(copy.layers.map((l) => l.name)).toEqual(["Layer 1"]);
+  });
+
+  it("leaves the loop length free while every layer is empty", () => {
+    const looper = new Looper();
+    const id = looper.addLayer()!;
+    looper.setBars(4);
+    expect(looper.bars).toBe(4);
+
+    looper.toggleStep(id, "kick", 0);
+    looper.setBars(1);
+    expect(looper.bars).toBe(4);
+
+    looper.toggleStep(id, "kick", 0); // empty again
+    looper.setBars(1);
+    expect(looper.bars).toBe(1);
+  });
+});

@@ -1,10 +1,11 @@
 // The Layers side bar: a card per layer with a mini timeline of its hits and
 // notes, and mute, solo and delete buttons. Clicking a card with drum hits
-// opens it in the editor. The WAV button exports the loop.
+// (or an empty one) opens it in the editor. + Layer adds an empty layer to
+// fill in the editor; the WAV button exports the loop.
 
 import { soundRole } from "../instruments";
 import { PAD_BY_ID, type PadRow } from "../kit";
-import type { Looper, Recording } from "../looper/looper";
+import { isEmpty, type Looper, type Recording } from "../looper/looper";
 import { button, h, keysOrTouch } from "./dom";
 
 export interface LayerHandlers {
@@ -12,6 +13,8 @@ export interface LayerHandlers {
   solo(id: number): void;
   remove(id: number): void;
   open(id: number): void;
+  /** Add an empty layer and open it in the editor. */
+  add(): void;
   /** Export the loop as a WAV file. */
   export(): void;
 }
@@ -60,6 +63,7 @@ export class LayersPanel {
   private readonly list: HTMLElement;
   private readonly count: HTMLElement;
   private readonly exportButton: HTMLButtonElement;
+  private readonly addButton: HTMLButtonElement;
   private exporting = false;
   private playheads: HTMLElement[] = [];
 
@@ -67,10 +71,16 @@ export class LayersPanel {
     this.count = h("span", { class: "count" });
     this.list = h("div", { class: "layer-list" });
     this.exportButton = button("⤓ WAV", "Save one pass of the loop as a WAV file", () => handlers.export(), "small-text");
+    this.addButton = button("+ Layer", "Add an empty layer to fill in the editor", () => handlers.add(), "small-text");
     this.el = h(
       "aside",
       { class: "layers-panel", "aria-label": "Layers" },
-      h("div", { class: "layers-head" }, h("h2", {}, "Layers ", this.count), this.exportButton),
+      h(
+        "div",
+        { class: "layers-head" },
+        h("h2", {}, "Layers ", this.count),
+        h("span", { class: "layers-actions" }, this.addButton, this.exportButton),
+      ),
       this.list,
     );
   }
@@ -84,8 +94,8 @@ export class LayersPanel {
       const { el: mini, playhead } = miniTimeline(layer, looper.loopBeats);
       this.playheads.push(playhead);
       const audible = looper.audible(layer);
-      // The editor edits drum hits; notes can't be edited yet.
-      const editable = layer.hits.length > 0;
+      // The editor edits drum hits; notes can't be edited yet. An empty layer opens to be filled.
+      const editable = layer.hits.length > 0 || isEmpty(layer);
       const card = h(
         "div",
         {
@@ -131,6 +141,7 @@ export class LayersPanel {
     }
     this.count.textContent = looper.layerCount > 0 ? String(looper.layerCount) : "";
     this.exportButton.disabled = this.exporting || looper.layerCount === 0;
+    this.addButton.disabled = looper.recording;
     this.list.replaceChildren(...cards);
   }
 

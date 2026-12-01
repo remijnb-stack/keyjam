@@ -122,7 +122,8 @@ with **✕** or `Esc`.
 | `↑` `↓` | Tempo ±1 BPM (with `Shift`: ±10) |
 
 Each time you record, your playing becomes a new layer on top of the loop.
-The loop is 1, 2 or 4 bars long; pick the length before you record.
+The loop is 1, 2 or 4 bars long; pick the length before you record (or
+before you fill a layer by hand).
 
 ## Beats
 
@@ -154,10 +155,16 @@ Notes show as short bars on a card; they can't be edited yet, so a card with
 only notes doesn't open the editor.
 
 Click a card to open the layer in the editor below the pads: a row per pad
-and a column per 1/16 note. Click an empty cell to add a hit, click a hit to
-remove it, and drag up or down (or scroll) on a hit to make it louder or
-softer. Hits recorded with quantize off sit in their nearest cell, with a
-line showing where they really are.
+and a column per 1/16 note, with the beat numbers above. Click an empty cell
+to add a hit (you hear it), click a hit to remove it, and drag up or down
+(or scroll) on a hit to make it louder or softer. Hits recorded with quantize
+off sit in their nearest cell, with a line showing where they really are.
+
+To make a beat with the mouse instead of recording, press **+ Layer**: it adds
+an empty layer and opens it in the editor, while the loop plays or is
+stopped. An empty layer stays until you delete it. The loop length can
+change as long as every layer is empty.
+
 **Quantize 1/16** snaps what you record to the nearest 1/16 note, so loops
 sound tight even when your timing isn't. Turn it off to keep your exact timing.
 

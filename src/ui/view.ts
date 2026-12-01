@@ -48,7 +48,9 @@ export interface ViewHandlers {
   quantize(): void;
   offset(ms: number): void;
   start(): void;
-  layer: Omit<LayerHandlers, "open">;
+  layer: Omit<LayerHandlers, "open" | "add">;
+  /** + Layer: add an empty layer; returns its id, or null when none was added. */
+  addLayer(): number | null;
   editor: Omit<EditorHandlers, "close">;
   /** Selects a pad to change its sound (Shift+key, clicking its name, or its ✎ on a touch screen). */
   select(padId: string): void;
@@ -100,9 +102,10 @@ export class View {
     const act = (action: Action) => () => handlers.action(action);
     this.panel = new LayersPanel({
       ...handlers.layer,
-      open: (id) => {
-        this.editor.show(id);
-        this.onLayersChanged();
+      open: (id) => this.openEditor(id),
+      add: () => {
+        const id = handlers.addLayer();
+        if (id !== null) this.openEditor(id);
       },
     });
     this.soundPanel = new SoundPanel(handlers.sound);
@@ -125,7 +128,7 @@ export class View {
 
     const barsGroup = h("div", { class: "group segmented", "aria-label": "Loop length" });
     for (const bars of LOOP_BAR_OPTIONS) {
-      const el = button(`${bars} bar${bars > 1 ? "s" : ""}`, "Loop length (clear the loop to change it)", () =>
+      const el = button(`${bars} bar${bars > 1 ? "s" : ""}`, "Loop length (only while every layer is empty)", () =>
         handlers.bars(bars),
       );
       this.barButtons.set(bars, el);
@@ -328,6 +331,12 @@ export class View {
   showBeats(open: boolean): void {
     this.beatsPanel.show(open);
     this.beatsButton.classList.toggle("on", open);
+  }
+
+  /** Opens a layer in the editor and marks its card. */
+  private openEditor(layerId: number): void {
+    this.editor.show(layerId);
+    this.onLayersChanged();
   }
 
   closeEditor(): void {
