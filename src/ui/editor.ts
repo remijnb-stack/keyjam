@@ -1,6 +1,7 @@
-// The layer editor: a grid with a row per pad and a column per 1/16 note.
-// Click an empty cell to add a hit, click a hit to remove it, and drag up or
-// down (or scroll) on a hit to change its volume.
+// The layer editor: a grid with a row per pad and a column per 1/16 note,
+// with the beat numbers above it. Click an empty cell to add a hit (and hear
+// it), click a hit to remove it, and drag up or down (or scroll) on a hit to
+// change its volume.
 
 import type { Pad } from "../kit";
 import { BEATS_PER_BAR, type Looper, STEPS_PER_BEAT, offGrid, stepOf } from "../looper/looper";
@@ -8,6 +9,8 @@ import { button, h, keysOrTouch, setText } from "./dom";
 
 export interface EditorHandlers {
   toggle(layerId: number, pad: string, step: number): void;
+  /** Plays a pad once, to hear a hit being added. */
+  preview(pad: string): void;
   velocity(layerId: number, pad: string, step: number, delta: number): void;
   endEdit(): void;
   close(): void;
@@ -68,6 +71,7 @@ export class Editor {
     );
     this.el.hidden = true;
 
+    this.labels.append(h("div", { class: "editor-label-spacer" }));
     for (const pad of this.pads) {
       const name = h("span", {});
       this.labelNames.set(pad.id, name);
@@ -145,7 +149,12 @@ export class Editor {
     this.cells.clear();
     this.grid.style.setProperty("--steps", String(steps));
     const stepsPerBar = BEATS_PER_BAR * STEPS_PER_BEAT;
+    // Beat numbers 1 2 3 4 per bar, on the first cell of each beat.
     const cells: HTMLElement[] = [];
+    for (let step = 0; step < steps; step++) {
+      const beat = step % STEPS_PER_BEAT === 0 ? String(((step / STEPS_PER_BEAT) % BEATS_PER_BAR) + 1) : "";
+      cells.push(h("span", { class: `beat-number${step % stepsPerBar === 0 ? " bar" : ""}` }, beat));
+    }
     for (const pad of this.pads) {
       for (let step = 0; step < steps; step++) {
         let edge = "";
@@ -174,6 +183,7 @@ export class Editor {
     e.preventDefault();
     if (!cell.on) {
       this.handlers.toggle(this.layerId, cell.pad, cell.step);
+      this.handlers.preview(cell.pad);
       return;
     }
     this.drag = { pad: cell.pad, step: cell.step, lastY: e.clientY, moved: 0 };

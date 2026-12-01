@@ -119,8 +119,28 @@ each merged when its checks pass.
 - [x] Settings belong to the instrument, so recorded notes follow them, as
       with the pads. Saved in the browser, with *Reset* per instrument
 
+**Compose with the mouse (v2f)**
+- [x] *+ Layer* in the Layers side bar adds an empty layer and opens it in
+      the grid, playing or stopped (not while recording). It stays until
+      deleted, is saved, and `Ctrl+Z` takes it away again
+- [x] The loop length can change while every layer is empty
+- [x] Beat numbers `1 2 3 4` per bar above the grid
+- [x] Clicking an empty cell plays the sound once, at full volume
+
+**Notes in the grid (v2g)**
+- [ ] The grid follows Drums | Piano: in piano mode it shows the open layer
+      with the piano's 17 rows, moving with the octave; notes outside them
+      show as ▲ n / ▼ n
+- [ ] Place a note with the chosen instrument: click, or drag right for its
+      length. Click a note to remove it, drag up or down for volume, drag its
+      right edge for length. Notes of other instruments show faint
+- [ ] Cards with only notes open the grid
+
 **Later**
-- [ ] Edit notes in a piano roll: add, move, make longer or shorter
+- [ ] Triplets and swing
+- [ ] A 1/32 grid
+- [ ] Move notes to another beat or pitch
+- [ ] The grid on a phone, made for touch
 
 ## v3: RGB keyboard
 
