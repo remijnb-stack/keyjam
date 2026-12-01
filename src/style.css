@@ -1137,7 +1137,8 @@ button.variant.on {
   font-size: 0.95rem;
 }
 
-.beats-head button.small {
+.beats-head button.small,
+.my-beat button.small {
   width: 28px;
   padding: 3px 0;
   font-size: 0.75rem;
@@ -1158,6 +1159,44 @@ button.beat-pick {
   padding: 4px 0;
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
+}
+
+/* My beats: the player's own, below the built-in ones */
+
+.my-beats-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.my-beats-head h3 {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.my-beats {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.my-beat {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+button.my-beat-pick {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .beats-hint {

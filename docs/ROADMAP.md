@@ -161,8 +161,8 @@ this order.
       metronome, and the piano's root and scale. `Ctrl+Z` brings the previous
       loop back with all of those. Quantize stays as it is
 - [x] A named layer per part: Kick, Snare/Clap, Hats, Percussion, Bass,
-      Chords (or Acid). Drum layers edit in the grid; bass and chords can be
-      muted, deleted or replaced by recording
+      Chords (or Acid). Every layer edits in the grid: drums in drum mode,
+      bass and chords in piano mode (since v2g)
 - [x] Drums, a bass line and where it fits chords or stabs; no lead, so
       there's room to play. Beats use the player's kit and never change it
 - [x] Swing, trap hat rolls and accents are written into the beat
@@ -170,10 +170,10 @@ this order.
       Can't be picked while recording
 
 **My beats (v2.5b)**
-- [ ] *Save as beat* saves the whole loop as it is now under a name (layers,
+- [x] *Save as beat* saves the whole loop as it is now under a name (layers,
       mute and solo, tempo, loop length, metronome, root and scale; not the
-      kit or the instrument settings)
-- [ ] Own beats are listed under the built-in ones and load the same way; ✕
+      kit or the instrument settings). An existing name asks before replacing
+- [x] Own beats are listed under the built-in ones and load the same way; ✕
       deletes one after a confirm. Kept in this browser
 
 ## v3: RGB keyboard

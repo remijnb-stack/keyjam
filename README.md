@@ -142,8 +142,21 @@ recording.
 Each part of a beat is its own layer: Kick, Snare/Clap, Hats, Percussion,
 Bass, Chords (Acid in techno). Every layer opens in the editor; bass and
 chords show their notes in piano mode. Beats play on your own kit and
-instruments, so they follow the sounds you chose.
-They leave out a lead, so there's room for you to play one.
+instruments, so they follow the sounds you chose. They leave out a lead,
+so there's room for you to play one.
+
+### My beats
+
+**Save as beat**, under the built-in beats, keeps the loop as it is now
+under a name you give it: all layers (your own too), mute and solo, tempo,
+loop length, metronome, and the piano's root and scale. It doesn't keep
+the kit or how you shaped the instruments, so a beat plays on the sounds
+you have when you load it. Saving under a name you already used asks
+before replacing that beat.
+
+Your beats are listed under **My beats** and load like the built-in ones,
+`Ctrl+Z` included. **✕** deletes one after asking. They're kept in this
+browser.
 
 ## Layers
 
@@ -231,6 +244,7 @@ Vite + TypeScript, no framework. Sound runs on the Web Audio API.
 - `src/beats.ts` holds the built-in beats, written as readable step patterns, and turns
   one into a loop.
 - `src/storage.ts` saves the kit and loop in the browser and checks what it reads back.
+  `src/myBeats.ts` does the same for the beats you saved.
 - `src/ui/view.ts` draws the screen; `beats.ts`, `sound.ts`, `instrument.ts` and `layers.ts` are the side bar,
   `editor.ts` the grid, `piano.ts` the piano.
 

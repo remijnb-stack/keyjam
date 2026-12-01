@@ -13,14 +13,18 @@ export interface MusicalKey {
   scale: ScaleId;
 }
 
+/** A key read back from storage: a broken root or scale becomes the default one. */
+export function parseKey(saved: unknown): MusicalKey {
+  if (typeof saved !== "object" || saved === null) return { ...DEFAULT_KEY };
+  const { root, scale } = saved as Record<string, unknown>;
+  const validRoot = typeof root === "number" && Number.isInteger(root) && root >= 0 && root < 12;
+  const validScale = typeof scale === "string" && SCALE_BY_ID.has(scale as ScaleId);
+  return { root: validRoot ? root : DEFAULT_KEY.root, scale: validScale ? (scale as ScaleId) : DEFAULT_KEY.scale };
+}
+
 export function loadKey(): MusicalKey {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(KEY_KEY) ?? "null");
-    if (typeof saved !== "object" || saved === null) return { ...DEFAULT_KEY };
-    const { root, scale } = saved as Record<string, unknown>;
-    const validRoot = typeof root === "number" && Number.isInteger(root) && root >= 0 && root < 12;
-    const validScale = typeof scale === "string" && SCALE_BY_ID.has(scale as ScaleId);
-    return { root: validRoot ? root : DEFAULT_KEY.root, scale: validScale ? (scale as ScaleId) : DEFAULT_KEY.scale };
+    return parseKey(JSON.parse(localStorage.getItem(KEY_KEY) ?? "null"));
   } catch {
     return { ...DEFAULT_KEY };
   }

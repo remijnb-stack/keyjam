@@ -3,11 +3,12 @@ import { AudioEngine, type Mixer, type PlayingNote } from "./audio/engine";
 import { clampOffset, heardTime } from "./audio/latency";
 import { Scheduler } from "./audio/scheduler";
 import { encodeWav, foldTail } from "./audio/wav";
-import { type Beat, beatLoop } from "./beats";
+import { beatLoop } from "./beats";
 import { actionForKey, type Action, type Mode } from "./input/keyboard";
 import { cOf, OCTAVES, PATCHES, type Patch, SYNTH_SOUNDS, type SynthSound } from "./instruments";
 import { copyKit, DEFAULT_KIT, type Kit, PAD_BY_CODE, PAD_BY_ID, PAD_ROWS, PADS } from "./kit";
-import { type LoopEvent, Looper, STEPS_PER_BEAT } from "./looper/looper";
+import { type LoopEvent, Looper, type SavedLoop, STEPS_PER_BEAT } from "./looper/looper";
+import { deleteBeat, findBeat, loadMyBeats, MAX_NAME, type MyBeat, putBeat, saveMyBeats } from "./myBeats";
 import { loadKey, loadOffset, type MusicalKey, saveKey, saveOffset } from "./settings";
 import { cleanSettings } from "./sound";
 import { loadSession, saveSession } from "./storage";
@@ -41,6 +42,8 @@ let synthSound: SynthSound = "lead";
 const octaves = Object.fromEntries(SYNTH_SOUNDS.map(({ id }) => [id, OCTAVES[id].start])) as Record<SynthSound, number>;
 /** The piano's root note and scale, remembered in this browser. */
 let musicalKey = loadKey();
+/** The player's own beats, kept in this browser. */
+let myBeats = loadMyBeats();
 /** Synth notes held down now, by key or finger. */
 const held = new Map<string, { playing: PlayingNote; offset: number }>();
 
@@ -104,7 +107,12 @@ const view = new View(
       sound: setSound,
       key: setKey,
     },
-    beats: { pick: pickBeat },
+    beats: {
+      pick: (beat) => loadBeat(beatLoop(beat), beat.key),
+      pickMine: (beat) => loadBeat(beat.loop, beat.key),
+      save: saveBeat,
+      remove: removeBeat,
+    },
   },
   () => view.updateLayers(looper),
 );
@@ -114,6 +122,7 @@ view.setMode(mode);
 showPiano();
 view.piano.showKey(musicalKey);
 showPianoInGrid();
+view.showMyBeats(myBeats);
 
 // Saving: the kit and the loop are saved shortly after each change, and when the page goes away.
 
@@ -356,15 +365,37 @@ function edit<T>(change: () => T): T {
 }
 
 /**
- * Picks a ready-made beat: it replaces the loop and sets the piano's key.
- * A playing loop switches in time; a stopped one starts at once. Ctrl+Z goes back.
+ * Loads a beat, built-in or the player's own: it replaces the loop and sets
+ * the piano's key. A playing loop switches in time; a stopped one starts at
+ * once. Ctrl+Z goes back.
  */
-function pickBeat(beat: Beat): void {
+function loadBeat(loop: SavedLoop, key: MusicalKey): void {
   if (!engine || !scheduler || looper.recording) return;
   void engine.ctx.resume();
-  looper.replaceLoop(beatLoop(beat), engine.ctx.currentTime, musicalKey);
-  setKey(beat.key);
+  looper.replaceLoop(loop, engine.ctx.currentTime, musicalKey);
+  setKey(key);
   edit(() => {});
+}
+
+/** Save as beat: the loop as it is now and the piano's key, under a name; an existing name asks first. */
+function saveBeat(): void {
+  if (looper.recording || looper.layerCount === 0) return;
+  const name = prompt("Name for this beat:", `My beat ${myBeats.length + 1}`)?.trim().slice(0, MAX_NAME);
+  if (!name) return;
+  const existing = findBeat(myBeats, name);
+  if (existing && !confirm(`Replace your beat "${existing.name}"?`)) return;
+  myBeatsChanged(putBeat(myBeats, { name, loop: looper.exportLoop(), key: { ...musicalKey } }));
+}
+
+function removeBeat(beat: MyBeat): void {
+  if (!confirm(`Delete your beat "${beat.name}"?`)) return;
+  myBeatsChanged(deleteBeat(myBeats, beat.name));
+}
+
+function myBeatsChanged(beats: MyBeat[]): void {
+  myBeats = beats;
+  view.showMyBeats(myBeats);
+  if (!saveMyBeats(myBeats)) alert("Sorry, this browser didn't save your beats. They're here until you reload the page.");
 }
 
 /** The audio-clock time the player was hearing at `pressedAt` (an event's timestamp), for recording. */
