@@ -1,4 +1,4 @@
-// Ready-made beats to start from: eight genres, three of each. Picking one
+// Ready-made beats to start from: seven genres, three of each. Picking one
 // replaces the loop (Looper.replaceLoop) and sets the piano's key. Beats only
 // place hits on the player's own pads and play the synth instruments; they
 // never change the kit.
@@ -29,7 +29,7 @@ export interface Beat {
   genre: string;
   /** 1 basic, 2 how the genre usually sounds, 3 fuller or a variant. */
   variant: 1 | 2 | 3;
-  /** The drum style, where a genre has classic ones (Reggae and Dub). */
+  /** The drum style, where a genre has classic ones (Reggae). */
   style?: string;
   bpm: number;
   bars: LoopBars;
@@ -639,73 +639,5 @@ const REGGAE: Beat[] = [
   },
 ];
 
-// Dub: the reggae drum styles stripped down, a deep sub bass, and the odd organ stab, with echoes written
-// out as softer repeats a dotted 1/8 apart (keyjam has no echo effect).
-const Em7dub = "E3+G3+B3+D4";
-const Am7dub = "E3+G3+A3+C4";
-const DUB_SWING = { note: 8, percent: 60 } as const;
-const echoStab = (c: string) => `. . ${c} . . ${c}:6 . . ${c}:3 . . ${c}:1 . . . .`;
-const REST = ". . . . . . . . . . . . . . . .";
-
-const DUB: Beat[] = [
-  {
-    genre: "Dub",
-    variant: 1,
-    style: "One drop",
-    bpm: 70,
-    bars: 2,
-    key: E_MINOR,
-    swing: DUB_SWING,
-    layers: [
-      { name: "Kick", pads: { kick: DROP } },
-      { name: "Snare/Clap", pads: { rim: ".... .... X..7 ..4. | .2.. .... X... ...." } },
-      { name: "Hats", pads: { "hat-closed": "x.o. x.o. x.o. x.o." } },
-      { name: "Bass", sound: "sub", notes: ". . . . E2 - - - . . D2 - B1 - . . | . . . . A1 - - - . . B1 - D2 - E2 -" },
-      { name: "Chords", sound: "organ", notes: `${echoStab(Em7dub)} | ${REST}` },
-    ],
-  },
-  {
-    genre: "Dub",
-    variant: 2,
-    style: "Rockers",
-    bpm: 70,
-    bars: 2,
-    key: E_MINOR,
-    swing: DUB_SWING,
-    layers: [
-      { name: "Kick", pads: { kick: "X... .... X... ...." } },
-      { name: "Snare/Clap", pads: { snare: ".... .... X..6 ..3. | .1.. .... X... ...." } },
-      { name: "Hats", pads: { "hat-closed": "x.o. x.oo x.o. x.oo" } },
-      { name: "Bass", sound: "sub", notes: "E2 - - . . . E2 - B1 - . . D2 - . . | A1 - - . . . A1 - E2 - . . D2 - B1 -" },
-      { name: "Chords", sound: "organ", notes: `${REST} | ${echoStab(Am7dub)}` },
-    ],
-  },
-  {
-    genre: "Dub",
-    variant: 3,
-    style: "Steppers",
-    bpm: 70,
-    bars: 4,
-    key: E_MINOR,
-    swing: DUB_SWING,
-    layers: [
-      { name: "Kick", pads: { kick: FOUR } },
-      {
-        name: "Snare/Clap",
-        pads: { snare: ".1.. .... X... .... | .... .... X..6 ..3. | .1.. .... X... .... | .... .... X..6 ..3." },
-      },
-      { name: "Hats", pads: { "hat-closed": "o.x. o.x. o.x. o.x." } },
-      {
-        name: "Bass",
-        sound: "sub",
-        notes:
-          "E2 - - . E2 - - . B1 - - . D2 - - . | E2 - - . E2 - - . G2 - - . E2 - - . | " +
-          "A1 - - . A1 - - . E2 - - . D2 - - . | B1 - - . B1 - - . D2 - - . B1 - - .",
-      },
-      { name: "Chords", sound: "organ", notes: `${REST} | ${echoStab(Em7dub)} | ${REST} | ${echoStab(Am7dub)}` },
-    ],
-  },
-];
-
 /** Every built-in beat, by genre, in the order the Beats block shows them. */
-export const BEATS: Beat[] = [...HOUSE, ...TECHNO, ...HIP_HOP, ...TRAP, ...ELECTRO, ...BREAKBEAT, ...REGGAE, ...DUB];
+export const BEATS: Beat[] = [...HOUSE, ...TECHNO, ...HIP_HOP, ...TRAP, ...ELECTRO, ...BREAKBEAT, ...REGGAE];

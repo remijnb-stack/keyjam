@@ -94,7 +94,7 @@ describe("the built-in beats", () => {
   const byGenre = (genre: string) => BEATS.filter((beat) => beat.genre === genre);
   const soundsOf = (beat: Beat) => new Set(beat.layers.flatMap((layer) => ("sound" in layer ? [layer.sound] : [])));
 
-  it("has three of each of the eight genres, with a title to show on hover", () => {
+  it("has three of each of the seven genres, with a title to show on hover", () => {
     expect(BEATS.map(beatTitle)).toEqual([
       "House 1", "House 2", "House 3",
       "Techno 1", "Techno 2", "Techno 3",
@@ -103,7 +103,6 @@ describe("the built-in beats", () => {
       "Electro 1", "Electro 2", "Electro 3",
       "Breakbeat 1", "Breakbeat 2", "Breakbeat 3",
       "Reggae 1 – One drop", "Reggae 2 – Rockers", "Reggae 3 – Steppers",
-      "Dub 1 – One drop", "Dub 2 – Rockers", "Dub 3 – Steppers",
     ]);
     expect(beatSlug(BEATS[19])).toBe("reggae-2-rockers");
     expect(beatSlug(BEATS[6])).toBe("hip-hop-1");
@@ -111,7 +110,7 @@ describe("the built-in beats", () => {
 
   it("plays each genre at its own tempo", () => {
     const tempos = Object.fromEntries(BEATS.map((beat) => [beat.genre, beat.bpm]));
-    expect(tempos).toEqual({ House: 124, Techno: 130, "Hip-hop": 90, Trap: 140, Electro: 125, Breakbeat: 130, Reggae: 76, Dub: 70 });
+    expect(tempos).toEqual({ House: 124, Techno: 130, "Hip-hop": 90, Trap: 140, Electro: 125, Breakbeat: 130, Reggae: 76 });
     for (const genre of Object.keys(tempos)) expect(new Set(byGenre(genre).map((beat) => beat.bpm)).size).toBe(1);
   });
 
@@ -177,7 +176,6 @@ describe("the built-in beats", () => {
       "Hip-hop": [["epiano", "bass"]],
       Trap: [["sub", "bells"]],
       Reggae: [["organ", "bass"]],
-      Dub: [["sub", "organ"]],
       Electro: [["bass", "strings"], ["bass", "pad"], ["acid", "strings"], ["acid", "pad"]],
       Breakbeat: [["bass", "strings"], ["bass", "pad"], ["acid", "strings"], ["acid", "pad"]],
     };
@@ -188,22 +186,17 @@ describe("the built-in beats", () => {
     }
   });
 
-  it("calls the classic reggae and dub drum styles by name, and dub has no percussion", () => {
-    for (const genre of ["Reggae", "Dub"]) {
-      expect(byGenre(genre).map((beat) => beat.style)).toEqual(["One drop", "Rockers", "Steppers"]);
-    }
-    for (const beat of byGenre("Dub")) expect(beat.layers.map((layer) => layer.name)).not.toContain("Percussion");
+  it("calls the classic reggae drum styles by name", () => {
+    expect(byGenre("Reggae").map((beat) => beat.style)).toEqual(["One drop", "Rockers", "Steppers"]);
   });
 
   it("drops the one drop's kick on beat 3 only, rockers on 1 and 3, steppers on every beat", () => {
     const kicks = (beat: Beat) =>
       [...new Set(beatLoop(beat).layers.flatMap((l) => l.hits).filter((h) => h.pad === "kick").map((h) => h.beat % 4))].sort();
-    for (const genre of ["Reggae", "Dub"]) {
-      const [oneDrop, rockers, steppers] = byGenre(genre);
-      expect(kicks(oneDrop)).toEqual([2]);
-      expect(kicks(rockers)).toEqual([0, 2]);
-      expect(kicks(steppers)).toEqual([0, 1, 2, 3]);
-    }
+    const [oneDrop, rockers, steppers] = byGenre("Reggae");
+    expect(kicks(oneDrop)).toEqual([2]);
+    expect(kicks(rockers)).toEqual([0, 2]);
+    expect(kicks(steppers)).toEqual([0, 1, 2, 3]);
   });
 
   it("puts trap's clap on beat 3, for its half-time feel", () => {
