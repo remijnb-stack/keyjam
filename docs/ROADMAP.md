@@ -130,7 +130,8 @@ this order.
 **Beats (v2.5a)**
 - [ ] 21 built-in beats: House, Techno, Hip-hop, Trap, Electro, Breakbeat
       and Reggae, three of each (1 basic, 2 typical, 3 fuller). Reggae:
-      1 One drop, 2 Rockers, 3 Steppers
+      1 One drop, 2 Rockers, 3 Steppers, counted fast with an electric
+      piano skank
 - [ ] A *Beats* block in the side bar, opened with `B` or a *Beats* button,
       closed with ✕ or `Esc`. On a phone the button sits below the pads
 - [ ] Picking a beat replaces the whole loop: layers, tempo, loop length,

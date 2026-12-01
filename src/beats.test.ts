@@ -110,7 +110,7 @@ describe("the built-in beats", () => {
 
   it("plays each genre at its own tempo", () => {
     const tempos = Object.fromEntries(BEATS.map((beat) => [beat.genre, beat.bpm]));
-    expect(tempos).toEqual({ House: 124, Techno: 130, "Hip-hop": 90, Trap: 140, Electro: 125, Breakbeat: 130, Reggae: 76 });
+    expect(tempos).toEqual({ House: 124, Techno: 130, "Hip-hop": 90, Trap: 140, Electro: 125, Breakbeat: 130, Reggae: 152 });
     for (const genre of Object.keys(tempos)) expect(new Set(byGenre(genre).map((beat) => beat.bpm)).size).toBe(1);
   });
 
@@ -175,7 +175,7 @@ describe("the built-in beats", () => {
       Techno: [["acid"]],
       "Hip-hop": [["epiano", "bass"]],
       Trap: [["sub", "bells"]],
-      Reggae: [["organ", "bass"]],
+      Reggae: [["epiano", "bass"]],
       Electro: [["bass", "strings"], ["bass", "pad"], ["acid", "strings"], ["acid", "pad"]],
       Breakbeat: [["bass", "strings"], ["bass", "pad"], ["acid", "strings"], ["acid", "pad"]],
     };

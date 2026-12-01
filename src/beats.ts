@@ -571,14 +571,15 @@ const BREAKBEAT: Beat[] = [
   },
 ];
 
-// Reggae: the organ skanks on every off-beat over a melodic bass, with the three classic drum styles.
+// Reggae, counted fast (152 BPM): the drop lands on beat 3, an electric piano skanks on 2 and 4 over a
+// round bass that rests on the 1, with the three classic drum styles.
 const G = "G3+B3+D4";
 const C = "G3+C4+E4";
 const D = "F#3+A3+D4";
 const G_MAJOR: MusicalKey = { root: 7, scale: "major" };
 const REGGAE_SWING = { note: 8, percent: 62 } as const;
-const skank = (c: string) => `. . ${c} . . . ${c} . . . ${c} . . . ${c} .`;
-const doubleSkank = (c: string) => `. . ${c} ${c}:o . . ${c} . . . ${c} ${c}:o . . ${c} .`;
+const skank = (c: string) => `. . . . ${c} - . . . . . . ${c} - . .`;
+const pickupSkank = (c: string) => `. . . . ${c} - . . . . . . ${c} - ${c}:o .`;
 const DROP = ".... .... X... ....";
 
 const REGGAE: Beat[] = [
@@ -586,39 +587,51 @@ const REGGAE: Beat[] = [
     genre: "Reggae",
     variant: 1,
     style: "One drop",
-    bpm: 76,
-    bars: 2,
+    bpm: 152,
+    bars: 4,
     key: G_MAJOR,
     swing: REGGAE_SWING,
     layers: [
       { name: "Kick", pads: { kick: DROP } },
       { name: "Snare/Clap", pads: { rim: DROP } },
       { name: "Hats", pads: { "hat-closed": "x.o. x.o. x.o. x.o." } },
-      { name: "Bass", sound: "bass", notes: ". . . . G1 - - . B1 - D2 - . . E2 D2 | . . . . C2 - - . E2 - G2 - . . A2 G2" },
-      { name: "Chords", sound: "organ", notes: `${skank(G)} | ${skank(C)}` },
+      {
+        name: "Bass",
+        sound: "bass",
+        notes:
+          ". . . . G1 - - - . . B1 - D2 - - . | . . . . G1 - - . G1 - . . E2 - D2 - | " +
+          ". . . . C2 - - - . . E2 - G2 - - . | . . . . C2 - - . A1 - . . B1 - D2 -",
+      },
+      { name: "Chords", sound: "epiano", notes: [G, G, C, C].map(skank).join(" | ") },
     ],
   },
   {
     genre: "Reggae",
     variant: 2,
     style: "Rockers",
-    bpm: 76,
-    bars: 2,
+    bpm: 152,
+    bars: 4,
     key: G_MAJOR,
     swing: REGGAE_SWING,
     layers: [
       { name: "Kick", pads: { kick: "X... .... X... ...." } },
       { name: "Snare/Clap", pads: { rim: DROP, snare: ".... .... .... ..o." } },
       { name: "Hats", pads: { "hat-closed": "x.o. x.o. x.o. x...", "hat-open": ".... .... .... ..x." } },
-      { name: "Bass", sound: "bass", notes: "G1 - . G1 B1 - . . D2 - . D2 B1 - A1 - | C2 - . C2 E2 - . . G2 - . G2 E2 - D2 -" },
-      { name: "Chords", sound: "organ", notes: `${doubleSkank(G)} | ${doubleSkank(C)}` },
+      {
+        name: "Bass",
+        sound: "bass",
+        notes:
+          "G1 - . G1 . . B1 - D2 - . . B1 - A1 - | C2 - . C2 . . E2 - G2 - . . E2 - D2 - | " +
+          "D2 - . D2 . . F#2 - A2 - . . F#2 - E2 - | C2 - . C2 . . E2 - G2 - . . B1 - A1 -",
+      },
+      { name: "Chords", sound: "epiano", notes: [G, C, D, C].map(pickupSkank).join(" | ") },
     ],
   },
   {
     genre: "Reggae",
     variant: 3,
     style: "Steppers",
-    bpm: 76,
+    bpm: 152,
     bars: 4,
     key: G_MAJOR,
     swing: REGGAE_SWING,
@@ -631,10 +644,10 @@ const REGGAE: Beat[] = [
         name: "Bass",
         sound: "bass",
         notes:
-          "G1 - G1 - B1 - G1 - D2 - G1 - B1 - A1 - | C2 - C2 - E2 - C2 - G2 - C2 - E2 - D2 - | " +
-          "D2 - D2 - F#2 - D2 - A2 - D2 - F#2 - E2 - | C2 - C2 - E2 - C2 - G2 - C2 - B1 - A1 -",
+          "G1 - - . G1 - - . B1 - - . A1 - - . | C2 - - . C2 - - . E2 - - . D2 - - . | " +
+          "D2 - - . D2 - - . F#2 - - . E2 - - . | C2 - - . C2 - - . B1 - - . A1 - - .",
       },
-      { name: "Chords", sound: "organ", notes: [G, C, D, C].map(skank).join(" | ") },
+      { name: "Chords", sound: "epiano", notes: [G, C, D, C].map(skank).join(" | ") },
     ],
   },
 ];
