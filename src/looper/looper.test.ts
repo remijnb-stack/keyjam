@@ -612,7 +612,7 @@ describe("drawing notes in the grid", () => {
     expect(looper.layer(id)!.notes[0].velocity).toBe(1);
   });
 
-  it("plays a placed note on the next pass while the loop plays", () => {
+  it("plays a placed note at once while the loop plays", () => {
     const { looper, id } = emptyLayer();
     looper.bpm = 60;
     looper.togglePlay(0); // beat 0 at 0.05 s

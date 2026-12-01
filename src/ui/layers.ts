@@ -1,7 +1,7 @@
 // The Layers side bar: a card per layer with a mini timeline of its hits and
 // notes, and mute, solo and delete buttons. Clicking a card opens it in the
-// editor. + Layer adds an empty layer to
-// fill in the editor; the WAV button exports the loop.
+// editor. + Layer adds an empty layer to fill in the editor; the WAV button
+// exports the loop.
 
 import { soundRole } from "../instruments";
 import { PAD_BY_ID, type PadRow } from "../kit";

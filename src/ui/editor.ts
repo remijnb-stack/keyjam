@@ -81,7 +81,7 @@ export class Editor {
   private drag: Drag | null = null;
   private mode: Mode = "drums";
   private piano: PianoContext = { sound: "lead", lowest: 60, key: { root: 0, scale: "major" } };
-  /** Length of the last note drawn, for the next click; kept until the page reloads. */
+  /** Length of the last note placed, for the next click; kept until the page reloads. */
   private lastSteps = FIRST_NOTE_STEPS;
   private looper: Looper | null = null;
   layerId: number | null = null;
@@ -127,12 +127,13 @@ export class Editor {
   /** Drums or piano: which rows the grid shows. */
   setMode(mode: Mode): void {
     this.mode = mode;
-    this.drag = null;
+    this.endDrag();
     this.redraw();
   }
 
   /** The instrument, octave and key the piano rows follow. */
   setPiano(piano: PianoContext): void {
+    if (piano.sound !== this.piano.sound) this.endDrag();
     this.piano = piano;
     this.redraw();
   }
@@ -147,8 +148,8 @@ export class Editor {
   }
 
   hide(): void {
+    this.endDrag();
     this.layerId = null;
-    this.drag = null;
     this.el.hidden = true;
   }
 
@@ -175,6 +176,14 @@ export class Editor {
     if (fraction !== null) this.playhead.style.left = `${fraction * 100}%`;
   }
 
+  /** Stops a drag that can't go on (the rows changed), so the next one gets its own undo step. */
+  private endDrag(): void {
+    if (this.drag === null) return;
+    this.drag = null;
+    this.handlers.endEdit();
+  }
+
+  /** Draws the open layer again, after the rows it needs changed. */
   private redraw(): void {
     if (this.looper) this.update(this.looper);
   }
@@ -184,6 +193,7 @@ export class Editor {
     return Array.from({ length: PIANO_ROWS }, (_, i) => this.piano.lowest + PIANO_ROWS - 1 - i);
   }
 
+  /** Builds the beat numbers, row labels and cells for drum or piano rows. */
   private build(shape: string, steps: number): void {
     this.built = `${shape}:${steps}`;
     this.steps = steps;
@@ -259,6 +269,7 @@ export class Editor {
     this.labels.replaceChildren(head, ...rows.map((row) => row.label), ...foot);
   }
 
+  /** Drum mode: fills the cells that hold hits, with their volume and off-grid tick. */
   private drawHits(layer: Layer): void {
     const filled = new Map<string, { velocity: number; off: number }>();
     for (const hit of layer.hits) {
@@ -359,6 +370,7 @@ export class Editor {
     this.grid.setPointerCapture(e.pointerId);
   }
 
+  /** Piano mode: a press on a note starts a volume or length drag; on an empty cell it draws a note. */
   private onPianoDown(e: PointerEvent, target: HTMLElement, layerId: number): void {
     const { sound } = this.piano;
     const bar = target.closest<HTMLElement>(".note-bar");
@@ -414,7 +426,7 @@ export class Editor {
     if (drag.kind === "volume" && drag.moved < DRAG_THRESHOLD) {
       this.handlers.removeNote(this.layerId, this.piano.sound, drag.note, drag.step);
     }
-    if (drag.kind === "draw" && drag.drawn) this.lastSteps = drag.steps;
+    if (drag.kind === "draw") this.lastSteps = drag.steps;
     this.handlers.endEdit();
   }
 

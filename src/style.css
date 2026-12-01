@@ -827,10 +827,6 @@ kbd {
   color: var(--text);
 }
 
-.editor-label.note-label.black {
-  color: var(--muted);
-}
-
 .editor-label.note-label.root {
   border-left-color: var(--root);
   color: var(--root);

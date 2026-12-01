@@ -398,9 +398,8 @@ export class Looper {
 
   /** Clicking a note: removes the note of `sound` on that row covering `step`. */
   removeNote(id: number, sound: SynthSound, note: number, step: number): void {
-    const layer = this.layer(id);
-    const found = layer && this.findNote(layer, sound, note, step);
-    if (!found) return;
+    const { layer, found } = this.noteIn(id, sound, note, step);
+    if (!layer || !found) return;
     this.remember();
     layer.notes = layer.notes.filter((n) => n !== found);
   }
@@ -411,9 +410,8 @@ export class Looper {
    * its new length in steps. One drag is one undo step.
    */
   setNoteLength(id: number, sound: SynthSound, note: number, step: number, steps: number): number | null {
-    const layer = this.layer(id);
-    const found = layer && this.findNote(layer, sound, note, step);
-    if (!found) return null;
+    const { layer, found } = this.noteIn(id, sound, note, step);
+    if (!layer || !found) return null;
     const { start } = noteSteps(found, this.loopSteps);
     this.remember(`note-length:${id}:${sound}:${note}:${start}`);
     return this.fitLength(layer, found, start, steps);
@@ -421,8 +419,7 @@ export class Looper {
 
   /** Changes the volume of the note covering `step`. One drag is one undo step. */
   changeNoteVelocity(id: number, sound: SynthSound, note: number, step: number, delta: number): void {
-    const layer = this.layer(id);
-    const found = layer && this.findNote(layer, sound, note, step);
+    const { found } = this.noteIn(id, sound, note, step);
     if (!found) return;
     this.remember(`note-velocity:${id}:${sound}:${note}:${noteSteps(found, this.loopSteps).start}`);
     found.velocity = clampVelocity(found.velocity + delta);
@@ -595,6 +592,12 @@ export class Looper {
       firstCycle: cycle + 1,
       velocity: held.velocity,
     });
+  }
+
+  /** A layer, and its note of `sound` on row `note` covering grid `step`, if any. */
+  private noteIn(id: number, sound: SynthSound, note: number, step: number): { layer?: Layer; found?: Note } {
+    const layer = this.layer(id);
+    return { layer, found: layer && this.findNote(layer, sound, note, step) };
   }
 
   /** The note of `sound` on row `note` that covers grid `step`, if any. */

@@ -154,9 +154,9 @@ timeline. **M** mutes a layer, **S** solos it (only soloed layers play),
 Notes show as short bars on a card.
 
 Click a card to open the layer in the editor below the pads: a column per
-1/16 note, with the beat numbers above. In drum mode it has a row per pad. Click an empty cell
-to add a hit (you hear it), click a hit to remove it, and drag up or down
-(or scroll) on a hit to make it louder or softer. Hits recorded with quantize
+1/16 note, with the beat numbers above. In drum mode it has a row per pad.
+Click an empty cell to add a hit (you hear it), click a hit to remove it, and
+drag up or down (or scroll) on a hit to make it louder or softer. Hits recorded with quantize
 off sit in their nearest cell, with a line showing where they really are.
 
 In piano mode (`Tab`) the editor shows the layer's notes instead, on the same
@@ -169,8 +169,9 @@ the key that plays it. Notes above or below the rows show as **▲ n** or
   draws one as long as the last note you drew (a beat, to start with).
 - Click a note to remove it, drag up or down (or scroll) on it for volume,
   and drag its right edge to make it longer or shorter. A note stops at the
-  loop end and at the next note on its row. To move a note, remove it and
-  draw it again.
+  loop end and at the next note on its row. A recorded note that runs past
+  the loop end (it shows in two pieces) has no edge to drag. To move a note,
+  remove it and draw it again.
 - A note gets the instrument you chose, so one layer can hold several.
   Notes of other instruments show faint and can't be clicked; pick that
   instrument to edit them.
