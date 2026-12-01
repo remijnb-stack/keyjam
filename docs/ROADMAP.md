@@ -121,6 +121,7 @@ each merged when its checks pass.
 
 **Later**
 - [ ] Edit notes in a piano roll: add, move, make longer or shorter
+- [ ] Lead and Organ that sound more acoustic (warmer, less electronic)
 
 ## v2.5: Beats
 
@@ -128,22 +129,22 @@ Ready-made beats to start from, and saving your own. Two pull requests, in
 this order.
 
 **Beats (v2.5a)**
-- [ ] 21 built-in beats: House, Techno, Hip-hop, Trap, Electro, Breakbeat
+- [x] 21 built-in beats: House, Techno, Hip-hop, Trap, Electro, Breakbeat
       and Reggae, three of each (1 basic, 2 typical, 3 fuller). Reggae:
       1 One drop, 2 Rockers, 3 Steppers, counted fast with an electric
       piano skank
-- [ ] A *Beats* block in the side bar, opened with `B` or a *Beats* button,
+- [x] A *Beats* block in the side bar, opened with `B` or a *Beats* button,
       closed with ✕ or `Esc`. On a phone the button sits below the pads
-- [ ] Picking a beat replaces the whole loop: layers, tempo, loop length,
+- [x] Picking a beat replaces the whole loop: layers, tempo, loop length,
       metronome, and the piano's root and scale. `Ctrl+Z` brings the previous
       loop back with all of those. Quantize stays as it is
-- [ ] A named layer per part: Kick, Snare/Clap, Hats, Percussion, Bass,
+- [x] A named layer per part: Kick, Snare/Clap, Hats, Percussion, Bass,
       Chords (or Acid). Drum layers edit in the grid; bass and chords can be
       muted, deleted or replaced by recording
-- [ ] Drums, a bass line and where it fits chords or stabs; no lead, so
+- [x] Drums, a bass line and where it fits chords or stabs; no lead, so
       there's room to play. Beats use the player's kit and never change it
-- [ ] Swing, trap hat rolls and accents are written into the beat
-- [ ] Playing: switches at once and stays in time; stopped: starts at once.
+- [x] Swing, trap hat rolls and accents are written into the beat
+- [x] Playing: switches at once and stays in time; stopped: starts at once.
       Can't be picked while recording
 
 **My beats (v2.5b)**

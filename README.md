@@ -83,7 +83,7 @@ drums and notes together: switch with `Tab` while recording.
 
 Hold the phone upright and tap to start. Tempo, metronome, **Rec**, **Play**
 and **Undo** are on top and the pads fill the rest of the screen; tap a pad
-anywhere to play it. Loop length, quantize, **Clear** and the side bar are
+anywhere to play it. Loop length, quantize, **Clear**, **Beats** and the side bar are
 below the pads. Tap **✎** on a pad to change its sound.
 
 **Piano** at the top swaps the pads for two rows of piano keys, the low
@@ -116,12 +116,33 @@ with **✕** or `Esc`.
 | `Enter` | Play / stop |
 | `Backspace` | Remove the last layer (or the one you're recording) |
 | `Ctrl+Z` (`Cmd+Z`) | Undo: brings back edits, deleted layers or a cleared loop |
-| `Esc` | Close the layer editor or the Sound block; with both closed, stop and clear everything |
+| `Esc` | Close the layer editor, the Sound block or the Beats block; with all closed, stop and clear everything |
 | `M` | Metronome on / off |
+| `B` | Open or close the Beats block |
 | `↑` `↓` | Tempo ±1 BPM (with `Shift`: ±10) |
 
 Each time you record, your playing becomes a new layer on top of the loop.
 The loop is 1, 2 or 4 bars long; pick the length before you record.
+
+## Beats
+
+Press `B` (or **Beats**) for ready-made beats to start from: House, Techno,
+Hip-hop, Trap, Electro, Breakbeat and Reggae, three of each. 1 is basic,
+2 is how the genre usually sounds, 3 is fuller; Reggae has the three
+classic drum styles, One drop, Rockers and Steppers. Hover a button to see
+its name.
+
+Picking a beat replaces your loop: its layers, tempo, loop length,
+metronome, and the piano's root and scale. If the loop is playing it
+switches at once and stays in time; if it's stopped, the beat starts
+playing. `Ctrl+Z` brings back the loop you had. You can't pick a beat while
+recording.
+
+Each part of a beat is its own layer: Kick, Snare/Clap, Hats, Percussion,
+Bass, Chords (Acid in techno). Drum layers open in the editor; bass and
+chords can be muted, deleted, or replaced by recording a new layer. Beats
+play on your own kit and instruments, so they follow the sounds you chose.
+They leave out a lead, so there's room for you to play one.
 
 ## Layers
 
@@ -184,8 +205,10 @@ Vite + TypeScript, no framework. Sound runs on the Web Audio API.
 - `src/instruments.ts` has the notes and the synth instruments, `src/synthSettings.ts` how
   the player shaped them; `src/audio/synth.ts` plays
   a synth note, `src/audio/liveTiming.ts` keeps live playing evenly timed.
+- `src/beats.ts` holds the built-in beats, written as readable step patterns, and turns
+  one into a loop.
 - `src/storage.ts` saves the kit and loop in the browser and checks what it reads back.
-- `src/ui/view.ts` draws the screen; `sound.ts`, `instrument.ts` and `layers.ts` are the side bar,
+- `src/ui/view.ts` draws the screen; `beats.ts`, `sound.ts`, `instrument.ts` and `layers.ts` are the side bar,
   `editor.ts` the grid, `piano.ts` the piano.
 
 Merging to `main` publishes the site to GitHub Pages. Plans are in
