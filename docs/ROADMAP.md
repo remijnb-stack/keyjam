@@ -169,10 +169,10 @@ this order.
       Can't be picked while recording
 
 **My beats (v2.5b)**
-- [ ] *Save as beat* saves the whole loop as it is now under a name (layers,
+- [x] *Save as beat* saves the whole loop as it is now under a name (layers,
       mute and solo, tempo, loop length, metronome, root and scale; not the
       kit or the instrument settings)
-- [ ] Own beats are listed under the built-in ones and load the same way; ✕
+- [x] Own beats are listed under the built-in ones and load the same way; ✕
       deletes one after a confirm. Kept in this browser
 
 ## v3: RGB keyboard

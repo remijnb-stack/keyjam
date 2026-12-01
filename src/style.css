@@ -1055,6 +1055,68 @@ button.beat-pick {
   font-variant-numeric: tabular-nums;
 }
 
+.my-beats-head {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+}
+
+.my-beats {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.my-beat-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+button.my-beat {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 10px;
+  font-size: 0.85rem;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.my-beat-row button.small {
+  width: 28px;
+  padding: 4px 0;
+  font-size: 0.75rem;
+}
+
+.save-form {
+  display: flex;
+  gap: 6px;
+}
+
+.beat-name {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 5px 8px;
+}
+
+.beat-name:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+button.save-beat {
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
 .beats-hint {
   margin: 0;
   color: var(--muted);
@@ -1122,6 +1184,22 @@ button.beat-pick {
 .more button,
 .phone button.beat-pick {
   min-height: 44px;
+}
+
+.phone button.my-beat,
+.phone button.save-beat,
+.phone .beat-name,
+.phone .my-beat-row button.small {
+  min-height: 44px;
+}
+
+/* 16px keeps a phone from zooming in on the name field. */
+.phone .beat-name {
+  font-size: 16px;
+}
+
+.phone .my-beat-row button.small {
+  width: 44px;
 }
 
 .phone .beat-grid {
