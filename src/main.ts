@@ -3,11 +3,12 @@ import { AudioEngine, type Mixer, type PlayingNote } from "./audio/engine";
 import { clampOffset, heardTime } from "./audio/latency";
 import { Scheduler } from "./audio/scheduler";
 import { encodeWav, foldTail } from "./audio/wav";
+import { type Beat, beatLoop } from "./beats";
 import { actionForKey, type Action, type Mode } from "./input/keyboard";
 import { cOf, OCTAVES, PATCHES, type Patch, SYNTH_SOUNDS, type SynthSound } from "./instruments";
 import { copyKit, DEFAULT_KIT, type Kit, PAD_BY_CODE, PAD_BY_ID, PAD_ROWS, PADS } from "./kit";
 import { type LoopEvent, Looper } from "./looper/looper";
-import { loadKey, loadOffset, saveKey, saveOffset } from "./settings";
+import { loadKey, loadOffset, type MusicalKey, saveKey, saveOffset } from "./settings";
 import { cleanSettings } from "./sound";
 import { loadSession, saveSession } from "./storage";
 import { cleanSynthSettings, defaultSynthSettings, shapePatch, type SynthSettings } from "./synthSettings";
@@ -94,12 +95,9 @@ const view = new View(
       release: noteOff,
       octave: changeOctave,
       sound: setSound,
-      key: (key) => {
-        musicalKey = key;
-        saveKey(key);
-        view.piano.showKey(key);
-      },
+      key: setKey,
     },
+    beats: { pick: pickBeat },
   },
   () => view.updateLayers(looper),
 );
@@ -269,6 +267,13 @@ function setSound(sound: SynthSound): void {
   showPiano();
 }
 
+/** Sets the piano's root note and scale, and remembers them. */
+function setKey(key: MusicalKey): void {
+  musicalKey = key;
+  saveKey(key);
+  view.piano.showKey(key);
+}
+
 function changeOctave(delta: number): void {
   const { min, max } = OCTAVES[synthSound];
   octaves[synthSound] = Math.min(max, Math.max(min, octaves[synthSound] + delta));
@@ -327,6 +332,18 @@ function edit(change: () => void): void {
   refresh();
 }
 
+/**
+ * Picks a ready-made beat: it replaces the loop and sets the piano's key.
+ * A playing loop switches in time; a stopped one starts at once. Ctrl+Z goes back.
+ */
+function pickBeat(beat: Beat): void {
+  if (!engine || !scheduler || looper.recording) return;
+  void engine.ctx.resume();
+  looper.replaceLoop(beatLoop(beat), engine.ctx.currentTime, musicalKey);
+  setKey(beat.key);
+  edit(() => {});
+}
+
 /** The audio-clock time the player was hearing at `pressedAt` (an event's timestamp), for recording. */
 function heardAt(pressedAt?: number): number {
   const audio = engine!;
@@ -341,6 +358,7 @@ function dispatch(action: Action, pressedAt?: number): void {
   if (action.type === "mode") return setMode(mode === "drums" ? "piano" : "drums");
   if (action.type === "octave") return changeOctave(action.delta);
   if (action.type === "sound") return setSound(action.sound);
+  if (action.type === "beats") return view.showBeats(!view.beatsOpen);
   if (!engine || !scheduler) return;
   void engine.ctx.resume();
   const now = engine.ctx.currentTime;
@@ -373,17 +391,24 @@ function dispatch(action: Action, pressedAt?: number): void {
     case "dropLast":
       looper.dropLast();
       break;
-    case "undo":
-      looper.undo();
+    case "undo": {
+      // Undoing a picked beat also brings back the piano's key from before.
+      const key = looper.undo(now);
+      if (key) setKey(key);
       break;
+    }
     case "clear":
-      // Esc closes what's open first (editor, then Sound), so it never clears the loop by surprise.
+      // Esc closes what's open first (editor, Sound, then Beats), so it never clears the loop by surprise.
       if (view.editorOpen) {
         view.closeEditor();
         return;
       }
       if (selectedPad !== null) {
         deselect();
+        return;
+      }
+      if (view.beatsOpen) {
+        view.showBeats(false);
         return;
       }
       looper.clear();

@@ -122,6 +122,36 @@ each merged when its checks pass.
 **Later**
 - [ ] Edit notes in a piano roll: add, move, make longer or shorter
 
+## v2.5: Beats
+
+Ready-made beats to start from, and saving your own. Two pull requests, in
+this order.
+
+**Beats (v2.5a)**
+- [ ] 24 built-in beats: House, Techno, Hip-hop, Trap, Electro, Breakbeat,
+      Reggae and Dub, three of each (1 basic, 2 typical, 3 fuller). Reggae
+      and Dub: 1 One drop, 2 Rockers, 3 Steppers
+- [ ] A *Beats* block in the side bar, opened with `B` or a *Beats* button,
+      closed with ✕ or `Esc`. On a phone the button sits below the pads
+- [ ] Picking a beat replaces the whole loop: layers, tempo, loop length,
+      metronome, and the piano's root and scale. `Ctrl+Z` brings the previous
+      loop back with all of those. Quantize stays as it is
+- [ ] A named layer per part: Kick, Snare/Clap, Hats, Percussion, Bass,
+      Chords (or Acid). Drum layers edit in the grid; bass and chords can be
+      muted, deleted or replaced by recording
+- [ ] Drums, a bass line and where it fits chords or stabs; no lead, so
+      there's room to play. Beats use the player's kit and never change it
+- [ ] Swing, trap hat rolls, accents and dub echoes are written into the beat
+- [ ] Playing: switches at once and stays in time; stopped: starts at once.
+      Can't be picked while recording
+
+**My beats (v2.5b)**
+- [ ] *Save as beat* saves the whole loop as it is now under a name (layers,
+      mute and solo, tempo, loop length, metronome, root and scale; not the
+      kit or the instrument settings)
+- [ ] Own beats are listed under the built-in ones and load the same way; ✕
+      deletes one after a confirm. Kept in this browser
+
 ## v3: RGB keyboard
 
 - [ ] The same lighting on the real keyboard keys, plus a short flash on each press
@@ -134,6 +164,8 @@ each merged when its checks pass.
 - [ ] Mute and unmute on the next bar (for live performance)
 - [ ] Re-record a layer to replace it
 - [ ] Save to a file and share
+- [ ] A *Swing* knob for everything you play and record
+- [ ] An echo / delay effect
 
 - [ ] Switch between drum kits
 - [ ] Drop in your own samples

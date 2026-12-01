@@ -976,6 +976,63 @@ button.variant.on {
   grid-template-columns: 52px minmax(0, 1fr) 58px;
 }
 
+/* Beats block: a row per genre with its three variants */
+
+.beats-panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.beats-panel[hidden] {
+  display: none;
+}
+
+.beats-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.beats-head h2 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.beats-head button.small {
+  width: 28px;
+  padding: 3px 0;
+  font-size: 0.75rem;
+}
+
+.beat-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, 40px);
+  gap: 4px 6px;
+  align-items: center;
+}
+
+.beat-genre {
+  font-size: 0.85rem;
+}
+
+button.beat-pick {
+  padding: 4px 0;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.beats-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
 /* Keyboard or touch screen: texts and controls for one only */
 
 @media (hover: hover), (pointer: fine), (pointer: none) {
@@ -1034,8 +1091,13 @@ button.variant.on {
 }
 
 .stage .controls button,
-.more button {
+.more button,
+.phone button.beat-pick {
   min-height: 44px;
+}
+
+.phone .beat-grid {
+  grid-template-columns: minmax(0, 1fr) repeat(3, 56px);
 }
 
 .stage .controls button.small {
