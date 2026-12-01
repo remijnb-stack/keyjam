@@ -504,6 +504,15 @@ describe("loading a beat", () => {
     expect(looper.layers.map((l) => l.name)).toEqual(["Kick", "Bass", "Layer 1"]);
   });
 
+  it("keeps each layer's mute and solo, as an own beat was saved", () => {
+    const looper = new Looper();
+    const saved = beat();
+    saved.layers[0].muted = true;
+    saved.layers[1].soloed = true;
+    looper.replaceLoop(saved, 0, A_MINOR);
+    expect(looper.layers.map((l) => [l.muted, l.soloed])).toEqual([[true, false], [false, true]]);
+  });
+
   it("can't be picked while recording", () => {
     const looper = recordingLooper();
     looper.replaceLoop(beat(), 1, A_MINOR);

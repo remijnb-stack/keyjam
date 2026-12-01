@@ -145,6 +145,13 @@ chords show their notes in piano mode. Beats play on your own kit and
 instruments, so they follow the sounds you chose.
 They leave out a lead, so there's room for you to play one.
 
+**My beats**: name your loop under the built-in beats and press **Save as
+beat** to keep it as one of your own: every layer with its mute and solo, the
+tempo, loop length, metronome, and the piano's root and scale (not the kit or
+how you shaped the instruments). Your beats are listed there and load like the
+built-in ones. Saving under a name you already used asks before replacing it;
+**✕** deletes one after asking. They're kept in this browser.
+
 ## Layers
 
 The **Layers** side bar shows a card per layer with its hits on a mini
@@ -230,6 +237,7 @@ Vite + TypeScript, no framework. Sound runs on the Web Audio API.
   a synth note, `src/audio/liveTiming.ts` keeps live playing evenly timed.
 - `src/beats.ts` holds the built-in beats, written as readable step patterns, and turns
   one into a loop.
+- `src/myBeats.ts` keeps the player's own beats in the browser.
 - `src/storage.ts` saves the kit and loop in the browser and checks what it reads back.
 - `src/ui/view.ts` draws the screen; `beats.ts`, `sound.ts`, `instrument.ts` and `layers.ts` are the side bar,
   `editor.ts` the grid, `piano.ts` the piano.
