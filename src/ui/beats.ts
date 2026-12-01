@@ -19,14 +19,25 @@ export interface BeatsHandlers {
   close(): void;
 }
 
+/** What the block needs to know about the loop. */
+export interface LoopState {
+  recording: boolean;
+  hasLayers: boolean;
+}
+
+/** A beat button can't be used while recording; its title says why. */
+function lockPick(pick: HTMLButtonElement, title: string, recording: boolean): void {
+  pick.disabled = recording;
+  pick.title = recording ? "Stop recording to pick a beat" : title;
+}
+
 export class BeatsPanel {
   readonly el: HTMLElement;
   private readonly picks: HTMLButtonElement[] = [];
   private readonly mine: HTMLElement;
   private readonly saveButton: HTMLButtonElement;
-  private minePicks: HTMLButtonElement[] = [];
-  private recording = false;
-  private hasLoop = false;
+  private minePicks: { pick: HTMLButtonElement; title: string }[] = [];
+  private state: LoopState = { recording: false, hasLayers: false };
 
   constructor(private readonly handlers: BeatsHandlers) {
     const grid = h("div", { class: "beat-grid" });
@@ -72,7 +83,7 @@ export class BeatsPanel {
     this.minePicks = [];
     const rows = beats.map((beat) => {
       const pick = button(beat.name, "", () => this.handlers.pickMine(beat), "beat-pick my-beat-pick");
-      this.minePicks.push(pick);
+      this.minePicks.push({ pick, title: `Load "${beat.name}"` });
       return h("div", { class: "my-beat" }, pick, button("✕", `Delete "${beat.name}"`, () => this.handlers.remove(beat), "small"));
     });
     if (rows.length === 0) rows.push(h("p", { class: "beats-hint" }, "Beats you save show up here."));
@@ -81,28 +92,21 @@ export class BeatsPanel {
   }
 
   /** Beats can't be picked while recording; saving needs a loop with layers. */
-  setLoop(recording: boolean, hasLoop: boolean): void {
-    if (recording === this.recording && hasLoop === this.hasLoop) return;
-    this.recording = recording;
-    this.hasLoop = hasLoop;
+  setLoopState(state: LoopState): void {
+    if (state.recording === this.state.recording && state.hasLayers === this.state.hasLayers) return;
+    this.state = { ...state };
     this.paint();
   }
 
+  /** Turns the buttons on or off for the loop's state. */
   private paint(): void {
-    const recording = this.recording;
-    this.picks.forEach((pick, i) => {
-      pick.disabled = recording;
-      pick.title = recording ? "Stop recording to pick a beat" : beatTitle(BEATS[i]);
-    });
-    for (const pick of this.minePicks) {
-      pick.disabled = recording;
-      pick.title = recording ? "Stop recording to pick a beat" : `Load "${pick.textContent}"`;
-    }
-    this.saveButton.disabled = recording || !this.hasLoop;
-    this.saveButton.title = recording
-      ? "Stop recording to save a beat"
-      : this.hasLoop
-        ? "Save the loop as it is now under a name"
-        : "Record or add a layer first";
+    const { recording, hasLayers } = this.state;
+    this.picks.forEach((pick, i) => lockPick(pick, beatTitle(BEATS[i]), recording));
+    for (const { pick, title } of this.minePicks) lockPick(pick, title, recording);
+    this.saveButton.disabled = recording || !hasLayers;
+    let title = "Save the loop as it is now under a name";
+    if (recording) title = "Stop recording to save a beat";
+    else if (!hasLayers) title = "Record or add a layer first";
+    this.saveButton.title = title;
   }
 }

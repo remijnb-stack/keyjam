@@ -9,8 +9,8 @@ import type { Action, Mode } from "../input/keyboard";
 import type { Kit, Pad } from "../kit";
 import { SAMPLE_BY_ID, variantLabel } from "../library";
 import { LOOP_BAR_OPTIONS, type LoopBars, type Looper, BEATS_PER_BAR, MAX_BPM, MIN_BPM } from "../looper/looper";
-import type { SynthSettings } from "../synthSettings";
 import type { MyBeat } from "../myBeats";
+import type { SynthSettings } from "../synthSettings";
 import { type BeatsHandlers, BeatsPanel } from "./beats";
 import { button, h, keysOrTouch, setText } from "./dom";
 import { Editor, type EditorHandlers, type PianoContext } from "./editor";
@@ -463,7 +463,7 @@ export class View {
     this.metronomeButton.classList.toggle("on", looper.metronome);
     this.quantizeButton.classList.toggle("on", looper.quantize);
     this.recordButton.classList.toggle("on", looper.recording);
-    this.beatsPanel.setLoop(looper.recording, looper.layerCount > 0);
+    this.beatsPanel.setLoopState({ recording: looper.recording, hasLayers: looper.layerCount > 0 });
     setText(this.playButton, looper.running ? "■ Stop" : "▶ Play");
 
     const count = looper.layerCount;

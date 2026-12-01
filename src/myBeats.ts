@@ -8,7 +8,7 @@ import { parseLoop } from "./storage";
 
 const KEY = "keyjam.beats.v1";
 /** Longest name kept. */
-export const MAX_NAME = 40;
+const MAX_NAME = 40;
 
 export interface MyBeat {
   name: string;
@@ -25,13 +25,14 @@ export function findBeat(beats: readonly MyBeat[], name: string): MyBeat | undef
   return beats.find((b) => sameName(b.name, name));
 }
 
-/** Adds a beat at the end, or replaces the one with the same name where it is. */
+/** Adds a beat at the end, or replaces the one with the same name where it is. The name is trimmed and capped. */
 export function putBeat(beats: readonly MyBeat[], beat: MyBeat): MyBeat[] {
   const saved = { ...beat, name: cleanName(beat.name) };
   const at = beats.findIndex((b) => sameName(b.name, saved.name));
   return at < 0 ? [...beats, saved] : beats.map((b, i) => (i === at ? saved : b));
 }
 
+/** Removes the beat saved under `name` (case doesn't matter). */
 export function deleteBeat(beats: readonly MyBeat[], name: string): MyBeat[] {
   return beats.filter((b) => !sameName(b.name, name));
 }
@@ -57,6 +58,7 @@ export function parseMyBeats(text: string | null): MyBeat[] {
   return beats;
 }
 
+/** Own beats saved in this browser; none if storage can't be read. */
 export function loadMyBeats(): MyBeat[] {
   try {
     return parseMyBeats(localStorage.getItem(KEY));

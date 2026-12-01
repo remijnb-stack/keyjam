@@ -8,7 +8,7 @@ import { actionForKey, type Action, type Mode } from "./input/keyboard";
 import { cOf, OCTAVES, PATCHES, type Patch, SYNTH_SOUNDS, type SynthSound } from "./instruments";
 import { copyKit, DEFAULT_KIT, type Kit, PAD_BY_CODE, PAD_BY_ID, PAD_ROWS, PADS } from "./kit";
 import { type LoopEvent, Looper, type SavedLoop, STEPS_PER_BEAT } from "./looper/looper";
-import { deleteBeat, findBeat, loadMyBeats, MAX_NAME, type MyBeat, putBeat, saveMyBeats } from "./myBeats";
+import { deleteBeat, findBeat, loadMyBeats, type MyBeat, putBeat, saveMyBeats } from "./myBeats";
 import { loadKey, loadOffset, type MusicalKey, saveKey, saveOffset } from "./settings";
 import { cleanSettings } from "./sound";
 import { loadSession, saveSession } from "./storage";
@@ -380,18 +380,22 @@ function loadBeat(loop: SavedLoop, key: MusicalKey): void {
 /** Save as beat: the loop as it is now and the piano's key, under a name; an existing name asks first. */
 function saveBeat(): void {
   if (looper.recording || looper.layerCount === 0) return;
-  const name = prompt("Name for this beat:", `My beat ${myBeats.length + 1}`)?.trim().slice(0, MAX_NAME);
-  if (!name) return;
+  let number = myBeats.length + 1;
+  while (findBeat(myBeats, `My beat ${number}`)) number++;
+  const name = prompt("Name for this beat:", `My beat ${number}`);
+  if (!name?.trim()) return;
   const existing = findBeat(myBeats, name);
   if (existing && !confirm(`Replace your beat "${existing.name}"?`)) return;
   myBeatsChanged(putBeat(myBeats, { name, loop: looper.exportLoop(), key: { ...musicalKey } }));
 }
 
+/** ✕ on an own beat: deletes it after asking. */
 function removeBeat(beat: MyBeat): void {
   if (!confirm(`Delete your beat "${beat.name}"?`)) return;
   myBeatsChanged(deleteBeat(myBeats, beat.name));
 }
 
+/** Shows and saves the changed list of own beats. */
 function myBeatsChanged(beats: MyBeat[]): void {
   myBeats = beats;
   view.showMyBeats(myBeats);
