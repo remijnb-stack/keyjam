@@ -128,16 +128,17 @@ each merged when its checks pass.
 - [x] Clicking an empty cell plays the sound once, at full volume
 
 **Notes in the grid (v2g)**
-- [ ] The grid follows Drums | Piano: in piano mode it shows the open layer
+- [x] The grid follows Drums | Piano: in piano mode it shows the open layer
       with the piano's 17 rows, moving with the octave; notes outside them
       show as ▲ n / ▼ n
-- [ ] Place a note with the chosen instrument: click, or drag right for its
+- [x] Place a note with the chosen instrument: click, or drag right for its
       length. Click a note to remove it, drag up or down for volume, drag its
       right edge for length. Notes of other instruments show faint
-- [ ] Cards with only notes open the grid
+- [x] Notes stop at the loop end and at the next note on their row; one
+      drag is one undo step; changes are heard at once, saved and exported
+- [x] Cards with only notes open the grid
 
 **Later**
-- [ ] Edit notes in a piano roll: add, move, make longer or shorter
 - [ ] Triplets and swing
 - [ ] A 1/32 grid
 - [ ] Move notes to another beat or pitch

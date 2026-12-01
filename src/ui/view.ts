@@ -13,7 +13,7 @@ import type { SynthSettings } from "../synthSettings";
 import type { MyBeat } from "../myBeats";
 import { type BeatsHandlers, BeatsPanel } from "./beats";
 import { button, h, keysOrTouch, setText } from "./dom";
-import { Editor, type EditorHandlers } from "./editor";
+import { Editor, type EditorHandlers, type PianoContext } from "./editor";
 import { type InstrumentHandlers, InstrumentPanel } from "./instrument";
 import { type LayerHandlers, LayersPanel } from "./layers";
 import { Piano, type PianoHandlers } from "./piano";
@@ -318,6 +318,12 @@ export class View {
   setMode(mode: Mode): void {
     for (const [m, el] of this.modeButtons) el.classList.toggle("on", m === mode);
     this.parts.main.classList.toggle("piano-mode", mode === "piano");
+    this.editor.setMode(mode);
+  }
+
+  /** What the piano plays, for the editor's piano rows. */
+  showPianoInEditor(piano: PianoContext): void {
+    this.editor.setPiano(piano);
   }
 
   get editorOpen(): boolean {

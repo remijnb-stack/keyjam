@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Looper, MIN_VELOCITY, offGrid, type SavedLoop, stepOf } from "./looper";
+import { Looper, MIN_VELOCITY, noteSteps, offGrid, type SavedLoop, stepOf } from "./looper";
 
 // At 60 BPM one beat is one second, which keeps the arithmetic readable.
 // Recording from a stop at time 0 counts in one bar: beat 0 falls at 4.05 s.
@@ -598,6 +598,138 @@ describe("adding an empty layer (+ Layer)", () => {
 
     looper.toggleStep(id, "kick", 0); // empty again
     looper.setBars(1);
+    expect(looper.bars).toBe(1);
+  });
+});
+
+/** A stopped 1-bar loop (16 steps) with one empty layer, for drawing notes. */
+function emptyLayer(): { looper: Looper; id: number } {
+  const looper = new Looper();
+  looper.bars = 1;
+  const id = looper.addLayer()!;
+  return { looper, id };
+}
+
+const notesOf = (looper: Looper, id: number) =>
+  looper.layer(id)!.notes.map((n) => `${n.sound}:${n.note}@${n.beat}+${n.length}`);
+
+describe("drawing notes in the grid", () => {
+  it("places a note at full volume with the given length in steps", () => {
+    const { looper, id } = emptyLayer();
+    expect(looper.placeNote(id, "bass", 36, 4, 4)).toBe(4);
+    expect(notesOf(looper, id)).toEqual(["bass:36@1+1"]);
+    expect(looper.layer(id)!.notes[0].velocity).toBe(1);
+  });
+
+  it("plays a placed note at once while the loop plays", () => {
+    const { looper, id } = emptyLayer();
+    looper.bpm = 60;
+    looper.togglePlay(0); // beat 0 at 0.05 s
+    looper.placeNote(id, "lead", 60, 2, 2);
+    expect(looper.eventsBetween(0, 4).filter((e) => e.kind === "note")).toEqual([
+      { kind: "note", sound: "lead", note: 60, beat: 0.5, length: 0.5, velocity: 1 },
+    ]);
+  });
+
+  it("stops a placed note at the loop end", () => {
+    const { looper, id } = emptyLayer();
+    expect(looper.placeNote(id, "lead", 60, 14, 4)).toBe(2);
+    expect(notesOf(looper, id)).toEqual(["lead:60@3.5+0.5"]);
+  });
+
+  it("stops a placed note at the next note on the same row of the same instrument", () => {
+    const { looper, id } = emptyLayer();
+    looper.placeNote(id, "lead", 60, 6, 1);
+    looper.placeNote(id, "bass", 60, 3, 1); // another instrument: no limit
+    looper.placeNote(id, "lead", 62, 3, 1); // another row: no limit
+    expect(looper.placeNote(id, "lead", 60, 2, 8)).toBe(4);
+  });
+
+  it("doesn't place a note on a cell its row and instrument already cover", () => {
+    const { looper, id } = emptyLayer();
+    looper.placeNote(id, "lead", 60, 0, 4);
+    expect(looper.placeNote(id, "lead", 60, 2, 4)).toBeNull();
+    expect(looper.placeNote(id, "pad", 60, 2, 4)).toBe(4); // another instrument may share the cell
+    expect(looper.layer(id)!.notes).toHaveLength(2);
+  });
+
+  it("removes a note by clicking any cell of it", () => {
+    const { looper, id } = emptyLayer();
+    looper.placeNote(id, "lead", 60, 4, 4);
+    looper.placeNote(id, "pad", 60, 4, 4);
+    looper.removeNote(id, "lead", 60, 6);
+    expect(notesOf(looper, id)).toEqual(["pad:60@1+1"]);
+  });
+
+  it("changes a note's length from its right edge, up to the loop end and the next note", () => {
+    const { looper, id } = emptyLayer();
+    looper.placeNote(id, "lead", 60, 4, 4);
+    looper.placeNote(id, "lead", 60, 10, 2);
+    expect(looper.setNoteLength(id, "lead", 60, 4, 2)).toBe(2);
+    expect(looper.setNoteLength(id, "lead", 60, 4, 9)).toBe(6);
+    expect(looper.setNoteLength(id, "lead", 60, 4, 0)).toBe(1); // at least one cell
+    expect(looper.setNoteLength(id, "lead", 60, 10, 20)).toBe(6);
+    expect(notesOf(looper, id)).toEqual(["lead:60@1+0.25", "lead:60@2.5+1.5"]);
+  });
+
+  it("changes a note's volume within 5–100%", () => {
+    const { looper, id } = emptyLayer();
+    looper.placeNote(id, "lead", 60, 4, 4);
+    looper.changeNoteVelocity(id, "lead", 60, 7, -0.3);
+    expect(looper.layer(id)!.notes[0].velocity).toBeCloseTo(0.7);
+    looper.changeNoteVelocity(id, "lead", 60, 4, -5);
+    expect(looper.layer(id)!.notes[0].velocity).toBe(MIN_VELOCITY);
+  });
+
+  it("finds a recorded note that wraps past the loop end in both its pieces", () => {
+    const looper = recordingLooper(1);
+    looper.noteOn("a", "bass", 36, DOWNBEAT + 3);
+    looper.noteOff("a", DOWNBEAT + 5); // 2 beats from beat 3: wraps to beat 1
+    looper.toggleRecord(DOWNBEAT + 6);
+    const id = looper.layers[0].id;
+    expect(noteSteps(looper.layers[0].notes[0], 16)).toEqual({ start: 12, steps: 8 });
+    expect(looper.placeNote(id, "bass", 36, 2, 1)).toBeNull(); // in the wrapped piece
+    looper.removeNote(id, "bass", 36, 1);
+    expect(looper.layers[0].notes).toEqual([]);
+  });
+
+  it("places an off-grid note's cell by its nearest step", () => {
+    expect(noteSteps({ beat: 1.1, length: 0.3 }, 16)).toEqual({ start: 4, steps: 1 });
+    expect(noteSteps({ beat: 3.9, length: 1 }, 16)).toEqual({ start: 0, steps: 4 });
+  });
+
+  it("undoes placing and lengthening in one drag as one step", () => {
+    const { looper, id } = emptyLayer();
+    looper.placeNote(id, "lead", 60, 0, 4);
+    looper.setNoteLength(id, "lead", 60, 0, 1);
+    looper.setNoteLength(id, "lead", 60, 0, 3);
+    looper.endEdit();
+    looper.setNoteLength(id, "lead", 60, 0, 6);
+    looper.endEdit();
+    looper.undo(0);
+    expect(notesOf(looper, id)).toEqual(["lead:60@0+0.75"]);
+    looper.undo(0);
+    expect(notesOf(looper, id)).toEqual([]);
+  });
+
+  it("undoes one drag on a note's volume in one step, and a removal in another", () => {
+    const { looper, id } = emptyLayer();
+    looper.placeNote(id, "lead", 60, 0, 4);
+    looper.endEdit();
+    looper.changeNoteVelocity(id, "lead", 60, 0, -0.1);
+    looper.changeNoteVelocity(id, "lead", 60, 1, -0.1);
+    looper.endEdit();
+    looper.removeNote(id, "lead", 60, 0);
+    looper.undo(0);
+    expect(looper.layer(id)!.notes[0].velocity).toBeCloseTo(0.8);
+    looper.undo(0);
+    expect(looper.layer(id)!.notes[0].velocity).toBe(1);
+  });
+
+  it("locks the loop length once a note is drawn", () => {
+    const { looper, id } = emptyLayer();
+    looper.placeNote(id, "lead", 60, 0, 4);
+    looper.setBars(4);
     expect(looper.bars).toBe(1);
   });
 });

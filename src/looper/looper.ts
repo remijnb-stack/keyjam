@@ -118,6 +118,19 @@ export function offGrid(beat: number): number {
   return Math.abs(off) < GRID_EPSILON ? 0 : off;
 }
 
+/**
+ * Where a note sits in the grid: the step it starts in (nearest 1/16) and how
+ * many steps it covers, at least one. A note may run past the loop end and wrap.
+ */
+export function noteSteps({ beat, length }: { beat: number; length: number }, steps: number): { start: number; steps: number } {
+  return { start: stepOf(beat, steps), steps: Math.max(1, Math.round(length * STEPS_PER_BEAT)) };
+}
+
+/** Whether a note on the grid covers `step`, counting the piece that wraps to the start. */
+function covers(span: { start: number; steps: number }, step: number, loopSteps: number): boolean {
+  return (step - span.start + loopSteps) % loopSteps < span.steps;
+}
+
 /** Whether a layer (or take) holds nothing: no hits and no notes. */
 export function isEmpty({ hits, notes }: Readonly<Recording>): boolean {
   return hits.length + notes.length === 0;
@@ -367,6 +380,51 @@ export class Looper {
     for (const hit of hits) hit.velocity = clampVelocity(hit.velocity + delta);
   }
 
+  /**
+   * Draws a note of `sound` at `step`, `steps` long at full volume, and
+   * returns its length in steps. It stops at the loop end and at the next
+   * note on the same row of the same instrument. Returns null when that row
+   * and instrument already cover the cell. Lengthening it in the same drag
+   * (setNoteLength) is the same undo step.
+   */
+  placeNote(id: number, sound: SynthSound, note: number, step: number, steps: number): number | null {
+    const layer = this.layer(id);
+    if (!layer || this.findNote(layer, sound, note, step)) return null;
+    this.remember(`note-length:${id}:${sound}:${note}:${step}`);
+    const placed: Note = { sound, note, beat: step / STEPS_PER_BEAT, length: 0, firstCycle: 0, velocity: 1 };
+    layer.notes.push(placed);
+    return this.fitLength(layer, placed, step, steps);
+  }
+
+  /** Clicking a note: removes the note of `sound` on that row covering `step`. */
+  removeNote(id: number, sound: SynthSound, note: number, step: number): void {
+    const { layer, found } = this.noteIn(id, sound, note, step);
+    if (!layer || !found) return;
+    this.remember();
+    layer.notes = layer.notes.filter((n) => n !== found);
+  }
+
+  /**
+   * Dragging a note's right edge: makes the note covering `step` `steps` long,
+   * at least one step, up to the loop end and the next note on its row. Returns
+   * its new length in steps. One drag is one undo step.
+   */
+  setNoteLength(id: number, sound: SynthSound, note: number, step: number, steps: number): number | null {
+    const { layer, found } = this.noteIn(id, sound, note, step);
+    if (!layer || !found) return null;
+    const { start } = noteSteps(found, this.loopSteps);
+    this.remember(`note-length:${id}:${sound}:${note}:${start}`);
+    return this.fitLength(layer, found, start, steps);
+  }
+
+  /** Changes the volume of the note covering `step`. One drag is one undo step. */
+  changeNoteVelocity(id: number, sound: SynthSound, note: number, step: number, delta: number): void {
+    const { found } = this.noteIn(id, sound, note, step);
+    if (!found) return;
+    this.remember(`note-velocity:${id}:${sound}:${note}:${noteSteps(found, this.loopSteps).start}`);
+    found.velocity = clampVelocity(found.velocity + delta);
+  }
+
   /** Ends a run of merged edits, so the next drag gets its own undo step. */
   endEdit(): void {
     this.lastEditKey = null;
@@ -534,6 +592,32 @@ export class Looper {
       firstCycle: cycle + 1,
       velocity: held.velocity,
     });
+  }
+
+  /** A layer, and its note of `sound` on row `note` covering grid `step`, if any. */
+  private noteIn(id: number, sound: SynthSound, note: number, step: number): { layer?: Layer; found?: Note } {
+    const layer = this.layer(id);
+    return { layer, found: layer && this.findNote(layer, sound, note, step) };
+  }
+
+  /** The note of `sound` on row `note` that covers grid `step`, if any. */
+  private findNote(layer: Layer, sound: SynthSound, note: number, step: number): Note | undefined {
+    return layer.notes.find(
+      (n) => n.sound === sound && n.note === note && covers(noteSteps(n, this.loopSteps), step, this.loopSteps),
+    );
+  }
+
+  /** Sets a note starting at grid step `start` to `steps` long, within the loop and before the next note on its row. */
+  private fitLength(layer: Layer, target: Note, start: number, steps: number): number {
+    let limit = this.loopSteps - start;
+    for (const n of layer.notes) {
+      if (n === target || n.sound !== target.sound || n.note !== target.note) continue;
+      const next = noteSteps(n, this.loopSteps).start;
+      if (next > start) limit = Math.min(limit, next - start);
+    }
+    const fitted = Math.min(limit, Math.max(1, Math.round(steps)));
+    target.length = fitted / STEPS_PER_BEAT;
+    return fitted;
   }
 
   /** New layers from a saved loop, heard from the first pass. */

@@ -8,7 +8,7 @@ import { cleanName, findBeat, loadMyBeats, saveMyBeats, withBeat, withoutBeat } 
 import { actionForKey, type Action, type Mode } from "./input/keyboard";
 import { cOf, OCTAVES, PATCHES, type Patch, SYNTH_SOUNDS, type SynthSound } from "./instruments";
 import { copyKit, DEFAULT_KIT, type Kit, PAD_BY_CODE, PAD_BY_ID, PAD_ROWS, PADS } from "./kit";
-import { isEmpty, type LoopEvent, Looper, type SavedLoop } from "./looper/looper";
+import { isEmpty, type LoopEvent, Looper, type SavedLoop, STEPS_PER_BEAT } from "./looper/looper";
 import { loadKey, loadOffset, type MusicalKey, saveKey, saveOffset } from "./settings";
 import { cleanSettings } from "./sound";
 import { loadSession, saveSession } from "./storage";
@@ -71,15 +71,16 @@ const view = new View(
       remove: (id) => edit(() => looper.deleteLayer(id)),
       export: () => void exportWav(),
     },
-    addLayer: () => {
-      let id: number | null = null;
-      edit(() => (id = looper.addLayer()));
-      return id;
-    },
+    addLayer: () => edit(() => looper.addLayer()),
     editor: {
       toggle: (id, pad, step) => edit(() => looper.toggleStep(id, pad, step)),
       preview,
       velocity: (id, pad, step, delta) => edit(() => looper.changeVelocity(id, pad, step, delta)),
+      placeNote: (id, sound, note, step, steps) => edit(() => looper.placeNote(id, sound, note, step, steps)),
+      removeNote: (id, sound, note, step) => edit(() => looper.removeNote(id, sound, note, step)),
+      noteLength: (id, sound, note, step, steps) => edit(() => looper.setNoteLength(id, sound, note, step, steps)),
+      noteVelocity: (id, sound, note, step, delta) => edit(() => looper.changeNoteVelocity(id, sound, note, step, delta)),
+      previewNote,
       endEdit: () => looper.endEdit(),
     },
     select: (padId) => dispatch({ type: "select", padId }),
@@ -121,6 +122,7 @@ view.showKit(kit, selectedPad);
 view.setMode(mode);
 showPiano();
 view.piano.showKey(musicalKey);
+showPianoInGrid();
 
 // Saving: the kit and the loop are saved shortly after each change, and when the page goes away.
 
@@ -262,6 +264,19 @@ function setMode(next: Mode): void {
 function showPiano(): void {
   view.piano.show(synthSound, octaves[synthSound]);
   view.showInstrument(synthSound, instruments[synthSound]);
+  showPianoInGrid();
+}
+
+/** The grid's piano rows follow the piano: its instrument, octave and key. */
+function showPianoInGrid(): void {
+  view.showPianoInEditor({ sound: synthSound, lowest: cOf(octaves[synthSound]), key: musicalKey });
+}
+
+/** Plays a note drawn in the grid once, at full volume, `steps` 1/16 notes long. */
+function previewNote(sound: SynthSound, note: number, steps: number): void {
+  if (!engine) return;
+  const seconds = (steps / STEPS_PER_BEAT) * (60 / looper.bpm);
+  engine.playNote(patchFor(sound), note, engine.ctx.currentTime, seconds, 1);
 }
 
 /** An instrument as the player shaped it. */
@@ -287,6 +302,7 @@ function setKey(key: MusicalKey): void {
   musicalKey = key;
   saveKey(key);
   view.piano.showKey(key);
+  showPianoInGrid();
 }
 
 function changeOctave(delta: number): void {
@@ -341,10 +357,11 @@ function refresh(): void {
 }
 
 /** Applies a change to the layers, so the loop and the screen follow it at once. */
-function edit(change: () => void): void {
-  change();
+function edit<T>(change: () => T): T {
+  const result = change();
   resync();
   refresh();
+  return result;
 }
 
 /**
