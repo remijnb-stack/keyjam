@@ -143,6 +143,7 @@ To make a beat with the mouse instead of recording, press **+ Layer**: it adds
 an empty layer and opens it in the editor, while the loop plays or is
 stopped. An empty layer stays until you delete it. The loop length can
 change as long as every layer is empty.
+
 **Quantize 1/16** snaps what you record to the nearest 1/16 note, so loops
 sound tight even when your timing isn't. Turn it off to keep your exact timing.
 

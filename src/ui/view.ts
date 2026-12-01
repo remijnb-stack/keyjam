@@ -314,6 +314,7 @@ export class View {
     return this.editor.open;
   }
 
+  /** Opens a layer in the editor and marks its card. */
   private openEditor(layerId: number): void {
     this.editor.show(layerId);
     this.onLayersChanged();

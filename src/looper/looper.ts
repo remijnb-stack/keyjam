@@ -115,6 +115,11 @@ export function offGrid(beat: number): number {
   return Math.abs(off) < GRID_EPSILON ? 0 : off;
 }
 
+/** Whether a layer (or take) holds nothing: no hits and no notes. */
+export function isEmpty({ hits, notes }: Readonly<Recording>): boolean {
+  return hits.length + notes.length === 0;
+}
+
 const clampVelocity = (v: number) => Math.min(1, Math.max(MIN_VELOCITY, v));
 
 const copyLayers = (layers: Layer[]): Layer[] =>
@@ -176,7 +181,7 @@ export class Looper {
 
   /** Loop length can only change while there is nothing in the loop: no take, and every layer empty. */
   get canChangeBars(): boolean {
-    return this.take === null && this.layerList.every((layer) => layer.hits.length + layer.notes.length === 0);
+    return this.take === null && this.layerList.every(isEmpty);
   }
 
   get canUndo(): boolean {
@@ -478,17 +483,17 @@ export class Looper {
   private commitTake(now: number): void {
     for (const held of this.held.values()) this.addNote(held, this.beatAt(now));
     this.held.clear();
-    if (this.take !== null && this.take.hits.length + this.take.notes.length > 0) {
+    if (this.take !== null && !isEmpty(this.take)) {
       this.remember();
       this.pushLayer(this.take);
     }
     this.take = null;
   }
 
-  /** Adds a layer with the next name, and returns its id. */
-  private pushLayer(recording: Recording): number {
+  /** Adds a layer with the next name, holding `content`, and returns its id. */
+  private pushLayer(content: Recording): number {
     const id = this.nextId++;
-    this.layerList.push({ id, name: `Layer ${this.nextNumber++}`, ...recording, muted: false, soloed: false });
+    this.layerList.push({ id, name: `Layer ${this.nextNumber++}`, ...content, muted: false, soloed: false });
     return id;
   }
 

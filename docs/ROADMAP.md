@@ -139,7 +139,7 @@ each merged when its checks pass.
 **Later**
 - [ ] Triplets and swing
 - [ ] A 1/32 grid
-- [ ] Move notes and hits to another beat or pitch
+- [ ] Move notes to another beat or pitch
 - [ ] The grid on a phone, made for touch
 
 ## v3: RGB keyboard

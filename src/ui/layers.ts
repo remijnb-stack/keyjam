@@ -5,7 +5,7 @@
 
 import { soundRole } from "../instruments";
 import { PAD_BY_ID, type PadRow } from "../kit";
-import type { Looper, Recording } from "../looper/looper";
+import { isEmpty, type Looper, type Recording } from "../looper/looper";
 import { button, h, keysOrTouch } from "./dom";
 
 export interface LayerHandlers {
@@ -95,7 +95,7 @@ export class LayersPanel {
       this.playheads.push(playhead);
       const audible = looper.audible(layer);
       // The editor edits drum hits; notes can't be edited yet. An empty layer opens to be filled.
-      const editable = layer.hits.length > 0 || layer.notes.length === 0;
+      const editable = layer.hits.length > 0 || isEmpty(layer);
       const card = h(
         "div",
         {

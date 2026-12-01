@@ -706,13 +706,15 @@ kbd {
 }
 
 .editor-body {
+  /* Height of the beat-number row above the grid and its labels. */
+  --beat-row: 16px;
   display: flex;
   gap: 8px;
 }
 
 .editor-labels {
   display: grid;
-  grid-template-rows: 16px;
+  grid-template-rows: var(--beat-row);
   grid-auto-rows: 22px;
   gap: 2px;
   flex: none;
@@ -746,7 +748,7 @@ kbd {
   position: relative;
   display: grid;
   grid-template-columns: repeat(var(--steps, 32), minmax(12px, 1fr));
-  grid-template-rows: 16px;
+  grid-template-rows: var(--beat-row);
   grid-auto-rows: 22px;
   gap: 2px 1px;
   touch-action: none;
@@ -756,7 +758,7 @@ kbd {
 /* Beat numbers above the grid, on the first cell of each beat. */
 .beat-number {
   font-size: 0.7rem;
-  line-height: 16px;
+  line-height: var(--beat-row);
   color: var(--muted);
   white-space: nowrap;
   overflow: visible;
@@ -767,9 +769,9 @@ kbd {
   font-weight: 600;
 }
 
-/* The playhead runs over the cells, not the beat numbers (16px row + 2px gap). */
+/* The playhead runs over the cells, not the beat numbers (their row + the 2px gap). */
 .editor-grid .editor-playhead {
-  top: 18px;
+  top: calc(var(--beat-row) + 2px);
 }
 
 .cell {
