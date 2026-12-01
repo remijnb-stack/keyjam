@@ -642,10 +642,6 @@ kbd {
   --synth: var(--lead);
 }
 
-.layer-card.melody {
-  cursor: default;
-}
-
 .mini .dot {
   position: absolute;
   width: 6px;
@@ -823,6 +819,119 @@ kbd {
   left: calc(50% + var(--off, 0%));
   width: 2px;
   background: var(--text);
+}
+
+/* Piano rows: in-scale rows bright, the root yellow, the others dimmed but usable. */
+.editor-label.note-label {
+  border-left-color: var(--line);
+  color: var(--text);
+}
+
+.editor-label.note-label.black {
+  color: var(--muted);
+}
+
+.editor-label.note-label.root {
+  border-left-color: var(--root);
+  color: var(--root);
+}
+
+.editor-label.note-label.out {
+  opacity: 0.45;
+}
+
+.cell.note-row.black {
+  background: color-mix(in srgb, var(--panel-2) 60%, var(--bg));
+}
+
+.cell.note-row.root {
+  background: color-mix(in srgb, var(--root) 14%, var(--panel-2));
+}
+
+.cell.note-row.out {
+  opacity: 0.5;
+}
+
+/* Notes outside the rows: ▲ n above, ▼ n below. */
+.editor-label-foot {
+  height: 16px;
+}
+
+.editor-outside {
+  font-size: 0.7rem;
+  line-height: var(--beat-row);
+  color: var(--text);
+  cursor: help;
+}
+
+.editor-outside[hidden] {
+  display: none;
+}
+
+/* A note: a bar over its cells; the fill height shows its volume. */
+.note-bar {
+  position: relative;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--synth, var(--lead)) 30%, transparent);
+  box-shadow: inset 0 0 0 1px var(--synth, var(--lead));
+  cursor: ns-resize;
+}
+
+.note-bar::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: calc(var(--v, 1) * 100%);
+  min-height: 3px;
+  border-radius: 3px;
+  background: var(--synth, var(--lead));
+  pointer-events: none;
+}
+
+.note-bar.role-bass {
+  --synth: var(--bass);
+}
+
+.note-bar.role-keys {
+  --synth: var(--keys);
+}
+
+.note-bar.role-lead {
+  --synth: var(--lead);
+}
+
+/* Notes of other instruments: faint, and clicks go to the cell below. */
+.note-bar.other {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+/* The right edge of a note: drag for length. */
+.note-edge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 6px;
+  border-radius: 0 3px 3px 0;
+  background: color-mix(in srgb, var(--text) 35%, transparent);
+  cursor: ew-resize;
+}
+
+@media (hover: hover) {
+  .note-edge:hover {
+    background: var(--text);
+  }
+}
+
+/* An off-grid note: a tick where it really starts. */
+.note-off {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  background: var(--text);
+  pointer-events: none;
 }
 
 /* On wide screens, flatter pads leave room for the editor below. */

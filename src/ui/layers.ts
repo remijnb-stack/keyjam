@@ -1,11 +1,11 @@
 // The Layers side bar: a card per layer with a mini timeline of its hits and
-// notes, and mute, solo and delete buttons. Clicking a card with drum hits
-// (or an empty one) opens it in the editor. + Layer adds an empty layer to
+// notes, and mute, solo and delete buttons. Clicking a card opens it in the
+// editor. + Layer adds an empty layer to
 // fill in the editor; the WAV button exports the loop.
 
 import { soundRole } from "../instruments";
 import { PAD_BY_ID, type PadRow } from "../kit";
-import { isEmpty, type Looper, type Recording } from "../looper/looper";
+import type { Looper, Recording } from "../looper/looper";
 import { button, h, keysOrTouch } from "./dom";
 
 export interface LayerHandlers {
@@ -94,14 +94,12 @@ export class LayersPanel {
       const { el: mini, playhead } = miniTimeline(layer, looper.loopBeats);
       this.playheads.push(playhead);
       const audible = looper.audible(layer);
-      // The editor edits drum hits; notes can't be edited yet. An empty layer opens to be filled.
-      const editable = layer.hits.length > 0 || isEmpty(layer);
       const card = h(
         "div",
         {
-          class: `layer-card${layer.id === editingId ? " editing" : ""}${audible ? "" : " silent"}${editable ? "" : " melody"}`,
+          class: `layer-card${layer.id === editingId ? " editing" : ""}${audible ? "" : " silent"}`,
           role: "button",
-          title: editable ? "Edit this layer" : "Notes can't be edited yet",
+          title: "Edit this layer",
         },
         h(
           "div",
@@ -117,7 +115,7 @@ export class LayersPanel {
         ),
         mini,
       );
-      if (editable) card.addEventListener("click", () => this.handlers.open(layer.id));
+      card.addEventListener("click", () => this.handlers.open(layer.id));
       cards.push(card);
     }
 
