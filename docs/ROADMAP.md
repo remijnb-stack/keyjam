@@ -161,8 +161,8 @@ this order.
       metronome, and the piano's root and scale. `Ctrl+Z` brings the previous
       loop back with all of those. Quantize stays as it is
 - [x] A named layer per part: Kick, Snare/Clap, Hats, Percussion, Bass,
-      Chords (or Acid). Drum layers edit in the grid; bass and chords can be
-      muted, deleted or replaced by recording
+      Chords (or Acid). Every layer edits in the grid: drums in drum mode,
+      bass and chords in piano mode (since v2g)
 - [x] Drums, a bass line and where it fits chords or stabs; no lead, so
       there's room to play. Beats use the player's kit and never change it
 - [x] Swing, trap hat rolls and accents are written into the beat
