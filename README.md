@@ -140,9 +140,9 @@ playing. `Ctrl+Z` brings back the loop you had. You can't pick a beat while
 recording.
 
 Each part of a beat is its own layer: Kick, Snare/Clap, Hats, Percussion,
-Bass, Chords (Acid in techno). Drum layers open in the editor; bass and
-chords can be muted, deleted, or replaced by recording a new layer. Beats
-play on your own kit and instruments, so they follow the sounds you chose.
+Bass, Chords (Acid in techno). Every layer opens in the editor; bass and
+chords show their notes in piano mode. Beats play on your own kit and
+instruments, so they follow the sounds you chose.
 They leave out a lead, so there's room for you to play one.
 
 ## Layers
@@ -151,14 +151,30 @@ The **Layers** side bar shows a card per layer with its hits on a mini
 timeline. **M** mutes a layer, **S** solos it (only soloed layers play),
 **✕** deletes it. Changes are heard at once.
 
-Notes show as short bars on a card; they can't be edited yet, so a card with
-only notes doesn't open the editor.
+Notes show as short bars on a card.
 
-Click a card to open the layer in the editor below the pads: a row per pad
-and a column per 1/16 note, with the beat numbers above. Click an empty cell
-to add a hit (you hear it), click a hit to remove it, and drag up or down
-(or scroll) on a hit to make it louder or softer. Hits recorded with quantize
+Click a card to open the layer in the editor below the pads: a column per
+1/16 note, with the beat numbers above. In drum mode it has a row per pad.
+Click an empty cell to add a hit (you hear it), click a hit to remove it, and
+drag up or down (or scroll) on a hit to make it louder or softer. Hits recorded with quantize
 off sit in their nearest cell, with a line showing where they really are.
+
+In piano mode (`Tab`) the editor shows the layer's notes instead, on the same
+17 rows as the piano, highest at the top; they move with the octave. Rows in
+the scale are bright and the root is yellow, and each row shows its note and
+the key that plays it. Notes above or below the rows show as **▲ n** or
+**▼ n**; change the octave to see them.
+
+- Press on an empty cell and drag right to draw a note (you hear it). A click
+  draws one as long as the last note you drew (a beat, to start with).
+- Click a note to remove it, drag up or down (or scroll) on it for volume,
+  and drag its right edge to make it longer or shorter. A note stops at the
+  loop end and at the next note on its row. A recorded note that runs past
+  the loop end (it shows in two pieces) has no edge to drag. To move a note,
+  remove it and draw it again.
+- A note gets the instrument you chose, so one layer can hold several.
+  Notes of other instruments show faint and can't be clicked; pick that
+  instrument to edit them.
 
 To make a beat with the mouse instead of recording, press **+ Layer**: it adds
 an empty layer and opens it in the editor, while the loop plays or is
