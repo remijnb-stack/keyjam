@@ -20,6 +20,7 @@ export type Action =
   | { type: "undo" }
   | { type: "clear" }
   | { type: "metronome" }
+  | { type: "beats" }
   | { type: "tempo"; delta: number };
 
 export interface KeyPress {
@@ -80,6 +81,8 @@ export function actionForKey(
       return { type: "metronome" };
     case "Tab":
       return { type: "mode" };
+    case "KeyB":
+      return { type: "beats" };
   }
 
   if (mode === "piano") {

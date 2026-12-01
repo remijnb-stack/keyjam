@@ -58,6 +58,12 @@ describe("actionForKey", () => {
     expect(action(press("KeyW", { metaKey: true }))).toBeNull();
   });
 
+  it("opens and closes the Beats block with B, in drum and piano mode", () => {
+    expect(action(press("KeyB"))).toEqual({ type: "beats" });
+    expect(action(press("KeyB"), "piano")).toEqual({ type: "beats" });
+    expect(action(press("KeyB", { repeat: true }))).toBeNull();
+  });
+
   it("ignores keys without a job", () => {
     expect(action(press("KeyP"))).toBeNull();
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Looper, MIN_VELOCITY, offGrid, stepOf } from "./looper";
+import { Looper, MIN_VELOCITY, offGrid, type SavedLoop, stepOf } from "./looper";
 
 // At 60 BPM one beat is one second, which keeps the arithmetic readable.
 // Recording from a stop at time 0 counts in one bar: beat 0 falls at 4.05 s.
@@ -303,7 +303,7 @@ describe("editing a layer", () => {
   it("ignores volume changes on empty cells", () => {
     const looper = loopWithLayer();
     looper.changeVelocity(looper.layers[0].id, "hat", 3, -0.5);
-    looper.undo(); // only the recording itself is in the history
+    looper.undo(0); // only the recording itself is in the history
     expect(looper.layerCount).toBe(0);
   });
 });
@@ -314,9 +314,9 @@ describe("undo (Ctrl+Z)", () => {
     const id = looper.layers[0].id;
     looper.toggleStep(id, "hat", 2);
     looper.toggleStep(id, "kick", 0);
-    looper.undo();
+    looper.undo(0);
     expect(padsIn(looper, 4, 8)).toEqual(["kick@4", "hat@4.5", "snare@6"]);
-    looper.undo();
+    looper.undo(0);
     expect(padsIn(looper, 4, 8)).toEqual(["kick@4", "snare@6"]);
   });
 
@@ -327,32 +327,32 @@ describe("undo (Ctrl+Z)", () => {
     looper.changeVelocity(id, "kick", 0, -0.1);
     looper.endEdit();
     looper.changeVelocity(id, "kick", 0, -0.1);
-    looper.undo();
+    looper.undo(0);
     expect(looper.layers[0].hits[0].velocity).toBeCloseTo(0.8);
-    looper.undo();
+    looper.undo(0);
     expect(looper.layers[0].hits[0].velocity).toBe(1);
   });
 
   it("brings back a deleted layer, a dropped layer and a cleared loop", () => {
     const looper = loopWithLayer();
     looper.deleteLayer(looper.layers[0].id);
-    looper.undo();
+    looper.undo(0);
     expect(looper.layerCount).toBe(1);
 
     looper.dropLast();
-    looper.undo();
+    looper.undo(0);
     expect(looper.layerCount).toBe(1);
 
     looper.clear();
     looper.setBars(4);
-    looper.undo();
+    looper.undo(0);
     expect(looper.layerCount).toBe(1);
     expect(looper.bars).toBe(1); // the layers' own loop length comes back too
   });
 
   it("removes a just-recorded layer", () => {
     const looper = loopWithLayer();
-    looper.undo();
+    looper.undo(0);
     expect(looper.layerCount).toBe(0);
     expect(looper.canUndo).toBe(false);
   });
@@ -433,7 +433,7 @@ describe("notes", () => {
     expect(notes(looper, 8, 16)).toEqual([]);
     looper.toggleMute(id);
     looper.deleteLayer(id);
-    looper.undo();
+    looper.undo(0);
     expect(notes(looper, 8, 16)).toHaveLength(1);
   });
 });
@@ -455,6 +455,81 @@ describe("one pass of the loop, for exporting", () => {
     ]);
     looper.toggleMute(looper.layers[1].id);
     expect(looper.loopEvents().map((e) => e.beat)).toEqual([1, 2]);
+  });
+});
+
+describe("loading a beat", () => {
+  const A_MINOR = { root: 9, scale: "minor" as const };
+  const beat = (): SavedLoop => ({
+    bpm: 120,
+    bars: 4,
+    quantize: false,
+    metronome: false,
+    nextNumber: 1,
+    layers: [
+      { name: "Kick", muted: false, soloed: false, hits: [{ pad: "kick", beat: 0, velocity: 1 }], notes: [] },
+      { name: "Bass", muted: false, soloed: false, hits: [], notes: [{ sound: "bass", note: 33, beat: 6, length: 1, velocity: 0.8 }] },
+    ],
+  });
+
+  it("replaces the layers, tempo, loop length and metronome, keeps quantize, and starts playing at once", () => {
+    const looper = new Looper();
+    looper.replaceLoop(beat(), 10, A_MINOR);
+    expect(looper).toMatchObject({ running: true, bpm: 120, bars: 4, metronome: false, quantize: true });
+    expect(looper.layers.map((l) => l.name)).toEqual(["Kick", "Bass"]);
+    expect(looper.position(10.05)).toEqual({ kind: "loop", beat: 0, cycle: 0 });
+    expect(looper.eventsBetween(0, 8)).toEqual([
+      { kind: "pad", pad: "kick", beat: 0, velocity: 1 },
+      { kind: "note", sound: "bass", note: 33, beat: 6, length: 1, velocity: 0.8 },
+    ]);
+  });
+
+  it("switches while playing without losing the beat in the bar", () => {
+    const looper = new Looper();
+    looper.bpm = 60;
+    looper.togglePlay(-0.05); // beat 0 at time 0
+    looper.replaceLoop(beat(), 5.5, A_MINOR); // halfway through beat 2 of bar 2
+    expect(looper.position(5.5)).toEqual({ kind: "loop", beat: 5.5, cycle: 0 });
+    expect(looper.position(6)).toEqual({ kind: "loop", beat: 6.5, cycle: 0 }); // 120 BPM from here
+    expect(looper.eventsBetween(5.5, 7).map((e) => e.kind)).toEqual(["note"]);
+  });
+
+  it("starts layers recorded after a beat at Layer 1", () => {
+    const looper = new Looper();
+    looper.bpm = 60;
+    looper.replaceLoop(beat(), -0.05, A_MINOR);
+    looper.toggleRecord(0);
+    looper.hit("hat-closed", 1);
+    looper.toggleRecord(2);
+    expect(looper.layers.map((l) => l.name)).toEqual(["Kick", "Bass", "Layer 1"]);
+  });
+
+  it("can't be picked while recording", () => {
+    const looper = recordingLooper();
+    looper.replaceLoop(beat(), 1, A_MINOR);
+    expect(looper).toMatchObject({ bpm: 60, bars: 2, layerCount: 0, recording: true });
+  });
+
+  it("undo brings back the loop before, with its tempo, loop length, metronome and key, in time", () => {
+    const looper = loopWithLayer(); // 60 BPM, 1 bar, playing
+    const C_MAJOR = { root: 0, scale: "major" as const };
+    looper.replaceLoop(beat(), DOWNBEAT + 6, C_MAJOR);
+    expect(looper.undo(DOWNBEAT + 7)).toEqual(C_MAJOR);
+    expect(looper).toMatchObject({ bpm: 60, bars: 1, metronome: true, running: true });
+    expect(looper.layers.map((l) => l.name)).toEqual(["Layer 1"]);
+    // At 120 BPM, beat 6 + 2 = 8 is the downbeat; back at 60 BPM it goes on from there.
+    expect(looper.position(DOWNBEAT + 8)).toEqual({ kind: "loop", beat: 1, cycle: 2 });
+  });
+
+  it("leaves tempo and metronome alone when undoing anything else", () => {
+    const looper = loopWithLayer();
+    looper.replaceLoop(beat(), DOWNBEAT + 6, A_MINOR);
+    looper.setBpm(100, DOWNBEAT + 7);
+    looper.metronome = true;
+    looper.deleteLayer(looper.layers[0].id);
+    expect(looper.undo(DOWNBEAT + 7)).toBeNull();
+    expect(looper).toMatchObject({ bpm: 100, bars: 4, metronome: true });
+    expect(looper.layers.map((l) => l.name)).toEqual(["Kick", "Bass"]);
   });
 });
 
@@ -487,7 +562,7 @@ describe("adding an empty layer (+ Layer)", () => {
   it("is one undo step", () => {
     const looper = new Looper();
     looper.addLayer();
-    looper.undo();
+    looper.undo(0);
     expect(looper.layerCount).toBe(0);
     expect(looper.canUndo).toBe(false);
     expect(looper.addLayer()).not.toBeNull();

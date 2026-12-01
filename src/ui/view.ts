@@ -1,5 +1,5 @@
 // The screen: transport bar, beat display, the 4x4 pads or the piano, the
-// Layers side bar, the layer editor and the key help. Built once; `render` runs every
+// side bar (Beats, Sound and Layers), the layer editor and the key help. Built once; `render` runs every
 // animation frame and only touches what changed. On a phone held upright the
 // play controls, beat display and pads fill the screen, and the rest is below.
 
@@ -10,6 +10,7 @@ import type { Kit, Pad } from "../kit";
 import { SAMPLE_BY_ID, variantLabel } from "../library";
 import { LOOP_BAR_OPTIONS, type LoopBars, type Looper, BEATS_PER_BAR, MAX_BPM, MIN_BPM } from "../looper/looper";
 import type { SynthSettings } from "../synthSettings";
+import { type BeatsHandlers, BeatsPanel } from "./beats";
 import { button, h, keysOrTouch, setText } from "./dom";
 import { Editor, type EditorHandlers } from "./editor";
 import { type InstrumentHandlers, InstrumentPanel } from "./instrument";
@@ -31,6 +32,7 @@ interface Parts {
   transport: HTMLElement;
   undo: HTMLElement;
   clear: HTMLElement;
+  beats: HTMLElement;
   timeline: HTMLElement;
   pads: HTMLElement;
   piano: HTMLElement;
@@ -57,6 +59,7 @@ export interface ViewHandlers {
   instrument: InstrumentHandlers;
   /** Drums or piano (Tab, or the switch at the top). */
   mode(mode: Mode): void;
+  beats: Omit<BeatsHandlers, "close">;
   piano: PianoHandlers;
 }
 
@@ -65,6 +68,8 @@ export class View {
   private readonly padNames = new Map<string, { name: HTMLElement; variant: HTMLElement }>();
   private readonly soundPanel: SoundPanel;
   private readonly instrumentPanel: InstrumentPanel;
+  private readonly beatsPanel: BeatsPanel;
+  private readonly beatsButton: HTMLButtonElement;
   private readonly flashTimers = new Set<number>();
   private readonly overlay: HTMLElement;
   private readonly overlayText: HTMLElement;
@@ -105,6 +110,8 @@ export class View {
     });
     this.soundPanel = new SoundPanel(handlers.sound);
     this.instrumentPanel = new InstrumentPanel(handlers.instrument);
+    this.beatsPanel = new BeatsPanel({ ...handlers.beats, close: () => this.showBeats(false) });
+    this.beatsButton = button("Beats", "Ready-made beats to start from (B)", act({ type: "beats" }), "toggle");
     this.editor = new Editor(rows.flat(), {
       ...handlers.editor,
       close: () => this.closeEditor(),
@@ -173,10 +180,11 @@ export class View {
       ["Enter", "play / stop"],
       ["Backspace", "remove last layer"],
       ["Ctrl+Z", "undo"],
-      ["Esc", "close editor or sound / clear all"],
+      ["Esc", "close editor, sound or beats / clear all"],
       ["M", "metronome"],
       ["↑ ↓", "tempo (Shift: ±10)"],
       ["Tab", "drums / piano"],
+      ["B", "beats"],
       ["Z X", "octave (piano)"],
       ["1 – 0", "instrument (piano)"],
     ];
@@ -257,11 +265,12 @@ export class View {
       transport: h("div", { class: "group transport" }),
       undo,
       clear,
+      beats: this.beatsButton,
       timeline: h("section", { class: "timeline" }, h("div", { class: "timeline-info" }, this.status, this.layerCount), this.beats),
       pads: grid,
       piano: this.piano.el,
       // The Sound block shows the selected pad in drum mode and the instrument in piano mode.
-      side: h("div", { class: "side" }, this.soundPanel.el, this.instrumentPanel.el, this.panel.el),
+      side: h("div", { class: "side" }, this.beatsPanel.el, this.soundPanel.el, this.instrumentPanel.el, this.panel.el),
       help,
       audio,
     };
@@ -283,7 +292,7 @@ export class View {
       p.controls.replaceChildren(p.tempo, p.toggles, p.transport);
       p.main.replaceChildren(
         h("div", { class: "stage" }, p.header, p.controls, p.timeline, p.pads, p.piano),
-        h("section", { class: "more" }, p.bars, this.quantizeButton, p.clear),
+        h("section", { class: "more" }, p.bars, this.quantizeButton, p.clear, p.beats),
         p.side,
         this.editor.el,
         p.help,
@@ -292,7 +301,7 @@ export class View {
     } else {
       p.toggles.replaceChildren(this.metronomeButton, this.quantizeButton);
       p.transport.replaceChildren(this.recordButton, this.playButton, p.undo, p.clear);
-      p.controls.replaceChildren(p.tempo, p.bars, p.toggles, p.transport);
+      p.controls.replaceChildren(p.tempo, p.bars, p.toggles, p.beats, p.transport);
       p.main.replaceChildren(
         p.header,
         p.controls,
@@ -312,6 +321,16 @@ export class View {
 
   get editorOpen(): boolean {
     return this.editor.open;
+  }
+
+  get beatsOpen(): boolean {
+    return this.beatsPanel.open;
+  }
+
+  /** Opens or closes the Beats block. */
+  showBeats(open: boolean): void {
+    this.beatsPanel.show(open);
+    this.beatsButton.classList.toggle("on", open);
   }
 
   /** Opens a layer in the editor and marks its card. */
@@ -432,6 +451,7 @@ export class View {
     this.metronomeButton.classList.toggle("on", looper.metronome);
     this.quantizeButton.classList.toggle("on", looper.quantize);
     this.recordButton.classList.toggle("on", looper.recording);
+    this.beatsPanel.setRecording(looper.recording);
     setText(this.playButton, looper.running ? "■ Stop" : "▶ Play");
 
     const count = looper.layerCount;

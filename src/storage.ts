@@ -60,6 +60,11 @@ export function parseInstruments(value: unknown): Instruments {
   return instruments;
 }
 
+/** The highest N of layers named "Layer N" (a beat's layers have other names), so new names don't repeat. */
+function lastLayerNumber(layers: { name: string }[]): number {
+  return Math.max(0, ...layers.map((layer) => Number(/^Layer (\d+)$/.exec(layer.name)?.[1] ?? 0)));
+}
+
 export function parseLoop(value: unknown): SavedLoop | null {
   if (!isObject(value) || !Array.isArray(value.layers)) return null;
   const bars = LOOP_BAR_OPTIONS.find((b) => b === value.bars) ?? 2;
@@ -99,7 +104,7 @@ export function parseLoop(value: unknown): SavedLoop | null {
     bars: bars as LoopBars,
     quantize: bool(value.quantize, true),
     metronome: bool(value.metronome, true),
-    nextNumber: Math.max(layers.length + 1, Math.round(num(value.nextNumber, 1))),
+    nextNumber: Math.max(lastLayerNumber(layers) + 1, Math.round(num(value.nextNumber, 1))),
     layers,
   };
 }

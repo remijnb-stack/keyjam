@@ -137,10 +137,43 @@ each merged when its checks pass.
 - [ ] Cards with only notes open the grid
 
 **Later**
+- [ ] Edit notes in a piano roll: add, move, make longer or shorter
 - [ ] Triplets and swing
 - [ ] A 1/32 grid
 - [ ] Move notes to another beat or pitch
 - [ ] The grid on a phone, made for touch
+- [ ] Lead and Organ that sound more acoustic (warmer, less electronic)
+
+## v2.5: Beats
+
+Ready-made beats to start from, and saving your own. Two pull requests, in
+this order.
+
+**Beats (v2.5a)**
+- [x] 21 built-in beats: House, Techno, Hip-hop, Trap, Electro, Breakbeat
+      and Reggae, three of each (1 basic, 2 typical, 3 fuller). Reggae:
+      1 One drop, 2 Rockers, 3 Steppers, counted fast with an electric
+      piano skank
+- [x] A *Beats* block in the side bar, opened with `B` or a *Beats* button,
+      closed with ✕ or `Esc`. On a phone the button sits below the pads
+- [x] Picking a beat replaces the whole loop: layers, tempo, loop length,
+      metronome, and the piano's root and scale. `Ctrl+Z` brings the previous
+      loop back with all of those. Quantize stays as it is
+- [x] A named layer per part: Kick, Snare/Clap, Hats, Percussion, Bass,
+      Chords (or Acid). Drum layers edit in the grid; bass and chords can be
+      muted, deleted or replaced by recording
+- [x] Drums, a bass line and where it fits chords or stabs; no lead, so
+      there's room to play. Beats use the player's kit and never change it
+- [x] Swing, trap hat rolls and accents are written into the beat
+- [x] Playing: switches at once and stays in time; stopped: starts at once.
+      Can't be picked while recording
+
+**My beats (v2.5b)**
+- [ ] *Save as beat* saves the whole loop as it is now under a name (layers,
+      mute and solo, tempo, loop length, metronome, root and scale; not the
+      kit or the instrument settings)
+- [ ] Own beats are listed under the built-in ones and load the same way; ✕
+      deletes one after a confirm. Kept in this browser
 
 ## v3: RGB keyboard
 
@@ -154,6 +187,8 @@ each merged when its checks pass.
 - [ ] Mute and unmute on the next bar (for live performance)
 - [ ] Re-record a layer to replace it
 - [ ] Save to a file and share
+- [ ] A *Swing* knob for everything you play and record
+- [ ] An echo / delay effect, and then Dub beats (they don't sound right without it)
 
 - [ ] Switch between drum kits
 - [ ] Drop in your own samples

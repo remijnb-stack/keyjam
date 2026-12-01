@@ -7,6 +7,7 @@
 // a note also has a length, from pressing its key to letting go.
 
 import type { SynthSound } from "../instruments";
+import type { MusicalKey } from "../settings";
 
 export const BEATS_PER_BAR = 4;
 /** Quantize and edit grid: 4 steps per beat = 1/16 notes. */
@@ -101,6 +102,8 @@ interface Snapshot {
   layers: Layer[];
   bars: LoopBars;
   nextNumber: number;
+  /** Only before a beat was picked: what picking it changed besides the layers. */
+  beforeBeat?: { bpm: number; metronome: boolean; key: MusicalKey };
 }
 
 /** The grid step a beat position falls in (nearest 1/16), within a loop of `steps`. */
@@ -369,14 +372,23 @@ export class Looper {
     this.lastEditKey = null;
   }
 
-  /** Ctrl+Z. Puts the layers back as they were before the last change. */
-  undo(): void {
+  /**
+   * Ctrl+Z. Puts the layers back as they were before the last change. Undoing
+   * a picked beat also brings back the tempo (in time) and metronome, and
+   * returns the piano's key from before; otherwise it returns null.
+   */
+  undo(now: number): MusicalKey | null {
     const snapshot = this.history.pop();
-    if (!snapshot) return;
+    if (!snapshot) return null;
     this.layerList = snapshot.layers;
     this.bars = snapshot.bars;
     this.nextNumber = snapshot.nextNumber;
     this.lastEditKey = null;
+    const before = snapshot.beforeBeat;
+    if (!before) return null;
+    this.setBpm(before.bpm, now);
+    this.metronome = before.metronome;
+    return before.key;
   }
 
   // Saving
@@ -405,19 +417,28 @@ export class Looper {
     this.quantize = saved.quantize;
     this.metronome = saved.metronome;
     this.nextNumber = saved.nextNumber;
-    this.layerList = saved.layers.map((layer) => ({
-      id: this.nextId++,
-      name: layer.name,
-      muted: layer.muted,
-      soloed: layer.soloed,
-      hits: layer.hits.map((hit) => ({ ...hit, firstCycle: 0 })),
-      notes: layer.notes.map((note) => ({ ...note, firstCycle: 0 })),
-    }));
+    this.layerList = this.layersFrom(saved);
     this.take = null;
     this.held.clear();
     this.startTime = null;
     this.history = [];
     this.lastEditKey = null;
+  }
+
+  /**
+   * Picking a beat: replaces the layers, tempo, loop length and metronome
+   * (not quantize). Playing, it keeps the beat in the bar; stopped, it starts
+   * at once. `keyNow` is the piano's key, which undo hands back.
+   */
+  replaceLoop(saved: SavedLoop, now: number, keyNow: MusicalKey): void {
+    if (this.take !== null) return;
+    this.remember(null, { bpm: this.bpm, metronome: this.metronome, key: { ...keyNow } });
+    this.layerList = this.layersFrom(saved);
+    this.bars = saved.bars;
+    this.metronome = saved.metronome;
+    this.nextNumber = saved.nextNumber;
+    this.setBpm(saved.bpm, now);
+    if (this.startTime === null) this.startTime = now + START_DELAY;
   }
 
   // Playback
@@ -515,11 +536,23 @@ export class Looper {
     });
   }
 
+  /** New layers from a saved loop, heard from the first pass. */
+  private layersFrom(saved: SavedLoop): Layer[] {
+    return saved.layers.map((layer) => ({
+      id: this.nextId++,
+      name: layer.name,
+      muted: layer.muted,
+      soloed: layer.soloed,
+      hits: layer.hits.map((hit) => ({ ...hit, firstCycle: 0 })),
+      notes: layer.notes.map((note) => ({ ...note, firstCycle: 0 })),
+    }));
+  }
+
   /** Saves the layers before a change, for undo. Edits sharing `key` back to back save once. */
-  private remember(key: string | null = null): void {
+  private remember(key: string | null = null, beforeBeat?: Snapshot["beforeBeat"]): void {
     if (key !== null && key === this.lastEditKey) return;
     this.lastEditKey = key;
-    this.history.push({ layers: copyLayers(this.layerList), bars: this.bars, nextNumber: this.nextNumber });
+    this.history.push({ layers: copyLayers(this.layerList), bars: this.bars, nextNumber: this.nextNumber, beforeBeat });
     if (this.history.length > HISTORY_LIMIT) this.history.shift();
   }
 }

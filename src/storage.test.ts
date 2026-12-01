@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_KIT } from "./kit";
 import { Looper } from "./looper/looper";
-import { parseSession } from "./storage";
+import { parseLoop, parseSession } from "./storage";
 import { DEFAULT_INSTRUMENTS, RELEASE_RANGE } from "./synthSettings";
 
 function recordedLooper(): Looper {
@@ -51,6 +51,13 @@ describe("saving and loading", () => {
     restored.hit("hat", restored.timeAt(1));
     restored.toggleRecord(restored.timeAt(2));
     expect(restored.layers.map((l) => l.name)).toEqual(["Layer 1", "Layer 2"]);
+  });
+
+  it("numbers new layers after the last \"Layer N\", not after a beat's named layers", () => {
+    const layers = [{ name: "Kick", hits: [] }, { name: "Layer 3", hits: [] }, { name: "Bass", hits: [] }];
+    expect(parseLoop({ layers, nextNumber: 1 })?.nextNumber).toBe(4);
+    expect(parseLoop({ layers: [{ name: "Kick", hits: [] }], nextNumber: 1 })?.nextNumber).toBe(1);
+    expect(parseLoop({ layers: [{ name: "Kick", hits: [] }], nextNumber: 5 })?.nextNumber).toBe(5);
   });
 
   it("starts fresh from nothing, broken JSON or the wrong shape", () => {
