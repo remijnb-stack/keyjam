@@ -174,9 +174,9 @@ export class Looper {
     return this.loopBeats * STEPS_PER_BEAT;
   }
 
-  /** Loop length can only change while there is nothing recorded. */
+  /** Loop length can only change while there is nothing in the loop: no take, and every layer empty. */
   get canChangeBars(): boolean {
-    return this.layerList.length === 0 && this.take === null;
+    return this.take === null && this.layerList.every((layer) => layer.hits.length + layer.notes.length === 0);
   }
 
   get canUndo(): boolean {
@@ -312,6 +312,13 @@ export class Looper {
   }
 
   // Layers
+
+  /** + Layer. Adds an empty layer to fill in the grid, and returns its id; not while recording. */
+  addLayer(): number | null {
+    if (this.take !== null) return null;
+    this.remember();
+    return this.pushLayer({ hits: [], notes: [] });
+  }
 
   toggleMute(id: number): void {
     const layer = this.layer(id);
@@ -473,15 +480,16 @@ export class Looper {
     this.held.clear();
     if (this.take !== null && this.take.hits.length + this.take.notes.length > 0) {
       this.remember();
-      this.layerList.push({
-        id: this.nextId++,
-        name: `Layer ${this.nextNumber++}`,
-        ...this.take,
-        muted: false,
-        soloed: false,
-      });
+      this.pushLayer(this.take);
     }
     this.take = null;
+  }
+
+  /** Adds a layer with the next name, and returns its id. */
+  private pushLayer(recording: Recording): number {
+    const id = this.nextId++;
+    this.layerList.push({ id, name: `Layer ${this.nextNumber++}`, ...recording, muted: false, soloed: false });
+    return id;
   }
 
   /** Adds a held key, let go at beat `to`, to the take as a note. */
