@@ -18,6 +18,8 @@ export interface PianoHandlers {
   octave(delta: number): void;
   sound(sound: SynthSound): void;
   key(key: MusicalKey): void;
+  /** Moves every note in the loop, and the root, `semitones` up or down. */
+  transpose(semitones: number): void;
 }
 
 /** Rows of keys, top row first, as [first, last] semitones above the lowest C. */
@@ -49,6 +51,8 @@ export class Piano {
   private octave = OCTAVES.lead.start;
   private readonly rootSelect: HTMLSelectElement;
   private readonly scaleSelect: HTMLSelectElement;
+  private readonly transposeDown: HTMLButtonElement;
+  private readonly transposeUp: HTMLButtonElement;
   private key: MusicalKey = { root: 0, scale: "major" };
 
   constructor(private readonly handlers: PianoHandlers) {
@@ -67,6 +71,8 @@ export class Piano {
     this.rootSelect = h("select", { "aria-label": "Root note", title: "Root note" }, ...roots);
     const scales = SCALES.map((scale) => h("option", { value: scale.id }, scale.name));
     this.scaleSelect = h("select", { "aria-label": "Scale", title: "Scale" }, ...scales);
+    this.transposeDown = button("▼", "Transpose the loop down a semitone (←, Shift+← for an octave)", () => handlers.transpose(-1), "small");
+    this.transposeUp = button("▲", "Transpose the loop up a semitone (→, Shift+→ for an octave)", () => handlers.transpose(1), "small");
     this.soundSelect.tabIndex = -1;
     this.soundSelect.addEventListener("change", () => {
       handlers.sound(this.soundSelect.value as SynthSound);
@@ -89,7 +95,7 @@ export class Piano {
         { class: "piano-bar" },
         h("div", { class: "group" }, this.octaveDown, this.range, this.octaveUp),
         this.soundSelect,
-        h("div", { class: "group scale-pick" }, this.rootSelect, this.scaleSelect),
+        h("div", { class: "group scale-pick" }, this.transposeDown, this.rootSelect, this.transposeUp, this.scaleSelect),
       ),
       this.keyArea,
     );
@@ -130,6 +136,12 @@ export class Piano {
       }
     }
     this.paint();
+  }
+
+  /** Greys out a transpose button when that way isn't possible now (recording, or a note out of range). */
+  showTranspose(down: boolean, up: boolean): void {
+    this.transposeDown.disabled = !down;
+    this.transposeUp.disabled = !up;
   }
 
   /** Shows which keys are in the scale, and the root. */

@@ -138,6 +138,16 @@ each merged when its checks pass.
       drag is one undo step; changes are heard at once, saved and exported
 - [x] Cards with only notes open the grid
 
+**Transpose (v2h)**
+- [x] ▼ ▲ next to the root note, or `←` `→` (`Shift`: an octave), move every
+      synth note in the loop a semitone, muted layers too; drums stay. The
+      notes themselves change, so saving, beats and export follow
+- [x] The root moves along (A minor → A♯ minor); the scale stays
+- [x] Transposes back to back are one undo step, which also brings back the root
+- [x] Works while playing, not while recording; with no notes only the root
+      moves. A step that would push a note past MIDI 0–127 is refused and its
+      button greyed out
+
 **Later**
 - [ ] Triplets and swing
 - [ ] A 1/32 grid

@@ -105,7 +105,11 @@ const view = new View(
       release: noteOff,
       octave: changeOctave,
       sound: setSound,
-      key: setKey,
+      key: (key) => {
+        looper.endEdit(); // a new transpose after picking a key is its own undo step
+        setKey(key);
+      },
+      transpose,
     },
     beats: {
       pick: (beat) => loadBeat(beatLoop(beat), beat.key),
@@ -117,6 +121,7 @@ const view = new View(
   () => view.updateLayers(looper),
 );
 view.updateLayers(looper);
+view.piano.showTranspose(looper.canTranspose(-1), looper.canTranspose(1));
 view.showMyBeats(myBeats);
 view.showKit(kit, selectedPad);
 view.setMode(mode);
@@ -305,6 +310,15 @@ function setKey(key: MusicalKey): void {
   showPianoInGrid();
 }
 
+/**
+ * Moves every synth note in the loop, and the root with it, `semitones` up or
+ * down. Refused while recording or when a note would leave the MIDI range.
+ */
+function transpose(semitones: number): void {
+  const key = edit(() => looper.transpose(semitones, musicalKey));
+  if (key) setKey(key);
+}
+
 function changeOctave(delta: number): void {
   const { min, max } = OCTAVES[synthSound];
   octaves[synthSound] = Math.min(max, Math.max(min, octaves[synthSound] + delta));
@@ -352,6 +366,7 @@ function resync(): void {
 /** Redraws everything that depends on the looper, and saves. */
 function refresh(): void {
   view.updateLayers(looper);
+  view.piano.showTranspose(looper.canTranspose(-1), looper.canTranspose(1));
   if (engine) view.render(looper, engine.ctx.currentTime);
   scheduleSave();
 }
@@ -415,6 +430,9 @@ function dispatch(action: Action, pressedAt?: number): void {
   if (action.type === "octave") return changeOctave(action.delta);
   if (action.type === "sound") return setSound(action.sound);
   if (action.type === "beats") return view.showBeats(!view.beatsOpen);
+  // Transposes back to back are one undo step; anything else in between starts a new one.
+  if (action.type !== "transpose") looper.endEdit();
+  if (action.type === "transpose") return transpose(action.semitones);
   if (!engine || !scheduler) return;
   void engine.ctx.resume();
   const now = engine.ctx.currentTime;

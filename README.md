@@ -75,6 +75,13 @@ piano. Keys in the scale are bright and the root is yellow; the other keys
 are dimmed but still play. It starts in A minor pentatonic, where any keys
 you press sound good together. Your choice is remembered in this browser.
 
+To move a whole loop to another key, use **▼** **▲** next to the root note,
+or `←` `→` (with `Shift`: an octave). Every note in every layer moves a
+semitone, muted layers too, and the root moves along, so A minor becomes
+A♯ minor. Drums stay as they are. `Ctrl+Z` undoes a run of transposes in one
+go. It works while the loop plays, not while recording, and a step that would
+push a note out of range is skipped.
+
 Notes you play while recording go into the layer, with how long you held
 them, and quantize also snaps their length to 1/16 notes. A layer can hold
 drums and notes together: switch with `Tab` while recording.
@@ -120,6 +127,7 @@ with **✕** or `Esc`.
 | `M` | Metronome on / off |
 | `B` | Open or close the Beats block |
 | `↑` `↓` | Tempo ±1 BPM (with `Shift`: ±10) |
+| `←` `→` | Transpose every note in the loop a semitone, root included (with `Shift`: an octave) |
 
 Each time you record, your playing becomes a new layer on top of the loop.
 The loop is 1, 2 or 4 bars long; pick the length before you record (or

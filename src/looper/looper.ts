@@ -104,7 +104,13 @@ interface Snapshot {
   nextNumber: number;
   /** Only before a beat was picked: what picking it changed besides the layers. */
   beforeBeat?: { bpm: number; metronome: boolean; key: MusicalKey };
+  /** Only before a transpose: the piano's key, which moved along with the notes. */
+  keyBefore?: MusicalKey;
 }
+
+/** The lowest and highest MIDI note a transpose may move a note to. */
+const MIN_NOTE = 0;
+const MAX_NOTE = 127;
 
 /** The grid step a beat position falls in (nearest 1/16), within a loop of `steps`. */
 export function stepOf(beat: number, steps: number): number {
@@ -425,6 +431,32 @@ export class Looper {
     found.velocity = clampVelocity(found.velocity + delta);
   }
 
+  // Transpose
+
+  /**
+   * Whether every synth note can move `semitones` and stay within MIDI 0–127.
+   * Never while recording.
+   */
+  canTranspose(semitones: number): boolean {
+    if (this.take !== null) return false;
+    return this.layerList.every((layer) =>
+      layer.notes.every((n) => n.note + semitones >= MIN_NOTE && n.note + semitones <= MAX_NOTE),
+    );
+  }
+
+  /**
+   * Moves every synth note in the loop `semitones` up (or down), muted layers
+   * too; drum hits stay. Returns `keyNow` with its root moved along, or null
+   * when refused (recording, or a note would leave MIDI 0–127). Transposes
+   * back to back are one undo step, which also brings back the key.
+   */
+  transpose(semitones: number, keyNow: MusicalKey): MusicalKey | null {
+    if (semitones === 0 || !this.canTranspose(semitones)) return null;
+    this.remember("transpose", undefined, { ...keyNow });
+    for (const layer of this.layerList) for (const note of layer.notes) note.note += semitones;
+    return { root: (((keyNow.root + semitones) % 12) + 12) % 12, scale: keyNow.scale };
+  }
+
   /** Ends a run of merged edits, so the next drag gets its own undo step. */
   endEdit(): void {
     this.lastEditKey = null;
@@ -432,8 +464,9 @@ export class Looper {
 
   /**
    * Ctrl+Z. Puts the layers back as they were before the last change. Undoing
-   * a picked beat also brings back the tempo (in time) and metronome, and
-   * returns the piano's key from before; otherwise it returns null.
+   * a picked beat also brings back the tempo (in time) and metronome; undoing
+   * a picked beat or a transpose returns the piano's key from before.
+   * Otherwise it returns null.
    */
   undo(now: number): MusicalKey | null {
     const snapshot = this.history.pop();
@@ -443,7 +476,7 @@ export class Looper {
     this.nextNumber = snapshot.nextNumber;
     this.lastEditKey = null;
     const before = snapshot.beforeBeat;
-    if (!before) return null;
+    if (!before) return snapshot.keyBefore ?? null;
     this.setBpm(before.bpm, now);
     this.metronome = before.metronome;
     return before.key;
@@ -633,10 +666,10 @@ export class Looper {
   }
 
   /** Saves the layers before a change, for undo. Edits sharing `key` back to back save once. */
-  private remember(key: string | null = null, beforeBeat?: Snapshot["beforeBeat"]): void {
+  private remember(key: string | null = null, beforeBeat?: Snapshot["beforeBeat"], keyBefore?: MusicalKey): void {
     if (key !== null && key === this.lastEditKey) return;
     this.lastEditKey = key;
-    this.history.push({ layers: copyLayers(this.layerList), bars: this.bars, nextNumber: this.nextNumber, beforeBeat });
+    this.history.push({ layers: copyLayers(this.layerList), bars: this.bars, nextNumber: this.nextNumber, beforeBeat, keyBefore });
     if (this.history.length > HISTORY_LIMIT) this.history.shift();
   }
 }
