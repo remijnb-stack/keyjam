@@ -733,3 +733,75 @@ describe("drawing notes in the grid", () => {
     expect(looper.bars).toBe(1);
   });
 });
+
+describe("transpose", () => {
+  const A_MINOR = { root: 9, scale: "minor" as const };
+
+  function loopWithNotes(): { looper: Looper; id: number; other: number } {
+    const looper = new Looper();
+    const id = looper.addLayer()!;
+    looper.placeNote(id, "bass", 45, 0, 4);
+    looper.placeNote(id, "lead", 69, 4, 2);
+    looper.toggleStep(id, "kick", 0);
+    const other = looper.addLayer()!;
+    looper.placeNote(other, "pad", 57, 0, 8);
+    looper.toggleMute(other);
+    looper.endEdit();
+    return { looper, id, other };
+  }
+
+  const notesOf = (looper: Looper) => looper.layers.map((layer) => layer.notes.map((n) => n.note));
+
+  it("moves every note, muted layers too, and leaves drum hits alone", () => {
+    const { looper } = loopWithNotes();
+    expect(looper.transpose(2, A_MINOR)).toEqual({ root: 11, scale: "minor" });
+    expect(notesOf(looper)).toEqual([[47, 71], [59]]);
+    expect(looper.layers[0].hits.map((hit) => hit.pad)).toEqual(["kick"]);
+  });
+
+  it("moves the root along, round the octave", () => {
+    const { looper } = loopWithNotes();
+    expect(looper.transpose(-12, A_MINOR)).toEqual(A_MINOR);
+    expect(looper.transpose(5, { root: 9, scale: "major" })).toEqual({ root: 2, scale: "major" });
+  });
+
+  it("undoes transposes back to back in one step, and returns the key from before", () => {
+    const { looper } = loopWithNotes();
+    looper.transpose(1, A_MINOR);
+    looper.transpose(1, { root: 10, scale: "minor" });
+    looper.transpose(12, { root: 11, scale: "minor" });
+    expect(looper.undo(0)).toEqual(A_MINOR);
+    expect(notesOf(looper)).toEqual([[45, 69], [57]]);
+  });
+
+  it("starts a new undo step after another edit", () => {
+    const { looper, id } = loopWithNotes();
+    looper.transpose(1, A_MINOR);
+    looper.toggleStep(id, "hat", 2);
+    looper.transpose(1, { root: 10, scale: "minor" });
+    expect(looper.undo(0)).toEqual({ root: 10, scale: "minor" });
+    expect(notesOf(looper)).toEqual([[46, 70], [58]]);
+  });
+
+  it("refuses a step that would push a note past MIDI 0–127", () => {
+    const { looper } = loopWithNotes();
+    expect(looper.canTranspose(127 - 69)).toBe(true);
+    expect(looper.canTranspose(127 - 69 + 1)).toBe(false);
+    expect(looper.canTranspose(-45)).toBe(true);
+    expect(looper.canTranspose(-46)).toBe(false);
+    expect(looper.transpose(-46, A_MINOR)).toBeNull();
+    expect(notesOf(looper)).toEqual([[45, 69], [57]]);
+  });
+
+  it("only moves the root when there are no notes", () => {
+    const looper = new Looper();
+    expect(looper.transpose(3, A_MINOR)).toEqual({ root: 0, scale: "minor" });
+  });
+
+  it("is refused while recording", () => {
+    const { looper } = loopWithNotes();
+    looper.toggleRecord(0);
+    expect(looper.canTranspose(1)).toBe(false);
+    expect(looper.transpose(1, A_MINOR)).toBeNull();
+  });
+});

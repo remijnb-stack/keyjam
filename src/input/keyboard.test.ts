@@ -41,6 +41,13 @@ describe("actionForKey", () => {
     expect(action(press("ArrowUp", { repeat: true }))).toEqual({ type: "tempo", delta: 1 });
   });
 
+  it("transposes a semitone with ← →, or an octave with Shift, in both modes, not while held", () => {
+    expect(action(press("ArrowRight"))).toEqual({ type: "transpose", semitones: 1 });
+    expect(action(press("ArrowLeft", { shiftKey: true }))).toEqual({ type: "transpose", semitones: -12 });
+    expect(action(press("ArrowLeft"), "piano")).toEqual({ type: "transpose", semitones: -1 });
+    expect(action(press("ArrowRight", { repeat: true }))).toBeNull();
+  });
+
   it("ignores held keys, so a pad doesn't machine-gun", () => {
     expect(action(press("KeyZ", { repeat: true }))).toBeNull();
     expect(action(press("Space", { repeat: true }))).toBeNull();

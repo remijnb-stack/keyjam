@@ -21,7 +21,8 @@ export type Action =
   | { type: "clear" }
   | { type: "metronome" }
   | { type: "beats" }
-  | { type: "tempo"; delta: number };
+  | { type: "tempo"; delta: number }
+  | { type: "transpose"; semitones: number };
 
 export interface KeyPress {
   code: string;
@@ -66,6 +67,12 @@ export function actionForKey(
     return { type: "tempo", delta: key.code === "ArrowUp" ? step : -step };
   }
   if (key.repeat) return null;
+
+  // Left and right transpose every note in the loop a semitone, or an octave with Shift.
+  if (key.code === "ArrowLeft" || key.code === "ArrowRight") {
+    const step = key.shiftKey ? 12 : 1;
+    return { type: "transpose", semitones: key.code === "ArrowRight" ? step : -step };
+  }
 
   switch (key.code) {
     case "Space":
