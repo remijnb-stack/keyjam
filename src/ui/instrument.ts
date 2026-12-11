@@ -1,5 +1,5 @@
 // The Sound block in piano mode: shape the instrument the piano plays with
-// Tone, Attack, Release and Volume. Settings belong to the instrument, so
+// Tone, Attack, Release, Volume, Drive and Reverb. Settings belong to the instrument, so
 // notes already recorded follow them. Reset puts this one instrument back
 // to how it was made.
 
@@ -66,6 +66,8 @@ export class InstrumentPanel {
       this.slider("attack", "Attack", log(ATTACK_RANGE.min, ATTACK_RANGE.max)),
       this.slider("release", "Release", log(RELEASE_RANGE.min, RELEASE_RANGE.max)),
       this.slider("volume", "Volume", linear(percent)),
+      this.slider("drive", "Drive", linear(percent)),
+      this.slider("reverb", "Reverb", linear(percent)),
     ];
 
     this.el = h(

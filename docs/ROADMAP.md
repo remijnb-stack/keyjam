@@ -199,6 +199,7 @@ this order.
 - [ ] Re-record a layer to replace it
 - [ ] Save to a file and share
 - [ ] A *Swing* knob for everything you play and record
+- [x] Drive and reverb on every pad and instrument
 - [ ] An echo / delay effect, and then Dub beats (they don't sound right without it)
 
 - [ ] Switch between drum kits

@@ -23,7 +23,7 @@ describe("saving and loading", () => {
     const [layer] = looper.layers;
     looper.toggleMute(layer.id);
     looper.changeVelocity(layer.id, "kick", 0, -0.5);
-    const kit = { ...DEFAULT_KIT, kick: { sample: "BD2575", pitch: -3, tone: 0.4, length: 0.5, volume: 0.9 } };
+    const kit = { ...DEFAULT_KIT, kick: { sample: "BD2575", pitch: -3, tone: 0.4, length: 0.5, volume: 0.9, drive: 0.3, reverb: 0.2 } };
 
     const session = parseSession(JSON.stringify({ kit, loop: looper.exportLoop() }));
     expect(session.kit.kick).toEqual(kit.kick);
@@ -125,18 +125,29 @@ describe("saving and loading", () => {
     expect(session.loop!.layers[0].notes).toEqual([{ sound: "lead", note: 64, beat: 1.5, length: 4, velocity: 0.5 }]);
   });
 
+  it("gives sounds saved before drive and reverb none of either", () => {
+    const session = parseSession(
+      JSON.stringify({
+        kit: { kick: { sample: "BD2575", pitch: 0, tone: 1, length: 1, volume: 1 } },
+        instruments: { lead: { tone: 0.5, attack: 0.01, release: 0.3, volume: 0.8 } },
+      }),
+    );
+    expect(session.kit.kick).toMatchObject({ drive: 0, reverb: 0 });
+    expect(session.instruments.lead).toMatchObject({ drive: 0, reverb: 0 });
+  });
+
   it("keeps each instrument's settings, checked, and defaults for the rest", () => {
     const session = parseSession(
       JSON.stringify({
         instruments: {
-          pad: { tone: 0.2, attack: 1.5, release: 3, volume: 0.6 },
+          pad: { tone: 0.2, attack: 1.5, release: 3, volume: 0.6, drive: 0.1, reverb: 0.7 },
           lead: { tone: 7, attack: "slow", release: -1 },
           kazoo: { tone: 0 },
           bass: "loud",
         },
       }),
     );
-    expect(session.instruments.pad).toEqual({ tone: 0.2, attack: 1.5, release: 3, volume: 0.6 });
+    expect(session.instruments.pad).toEqual({ tone: 0.2, attack: 1.5, release: 3, volume: 0.6, drive: 0.1, reverb: 0.7 });
     expect(session.instruments.lead).toEqual({ ...DEFAULT_INSTRUMENTS.lead, tone: 1, release: RELEASE_RANGE.min });
     expect(session.instruments.bass).toEqual(DEFAULT_INSTRUMENTS.bass);
     expect(session.instruments).not.toHaveProperty("kazoo");

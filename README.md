@@ -65,6 +65,8 @@ play, to shape it:
 - **Attack**: how fast a note comes in, from a hard 2 ms to a slow 2 s swell.
 - **Release**: how long a note rings on after you let go.
 - **Volume**.
+- **Drive**: saturation, from a little warmth to a gritty, distorted sound.
+- **Reverb**: how much of the instrument goes into the room.
 
 Double-click a slider to reset it; **Reset** puts the instrument back to how
 it was made. As with the pads, the settings belong to the instrument, so
@@ -108,8 +110,12 @@ The **Sound** block in the side bar then shows that pad:
   cymbals were sampled at 5 × 5 knob positions on the real machine, so they
   show as a grid (for a kick: tone down, decay across). Click one to hear it.
 - **Pitch** (±12 semitones; lower is also longer, like a sampler), **Tone**
-  (from dull to as recorded), **Length** (fade the sound out sooner) and
-  **Volume**. Double-click a slider to reset it.
+  (from dull to as recorded), **Length** (fade the sound out sooner),
+  **Volume**, **Drive** (saturation) and **Reverb** (how much goes into the
+  room). Double-click a slider to reset it.
+
+Every pad and instrument sends to the same reverb, so everything sounds like
+it's played in one room. Drive and reverb are in WAV exports too.
 
 Settings belong to the pad, so they also change what's already recorded on
 it. **Reset kit** puts every pad back to its default sound. Close the block
@@ -242,7 +248,8 @@ Vite + TypeScript, no framework. Sound runs on the Web Audio API.
   default kit, `src/library.ts` the samples, `src/sound.ts` a pad's sound settings.
 - `src/instruments.ts` has the notes and the synth instruments, `src/synthSettings.ts` how
   the player shaped them; `src/audio/synth.ts` plays
-  a synth note, `src/audio/liveTiming.ts` keeps live playing evenly timed.
+  a synth note, `src/audio/effects.ts` makes the drive curve and the reverb's room,
+  `src/audio/liveTiming.ts` keeps live playing evenly timed.
 - `src/beats.ts` holds the built-in beats, written as readable step patterns, and turns
   one into a loop.
 - `src/myBeats.ts` keeps the player's own beats in the browser.

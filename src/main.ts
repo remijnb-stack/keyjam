@@ -2,6 +2,7 @@ import "./style.css";
 import { AudioEngine, type Mixer, type PlayingNote } from "./audio/engine";
 import { clampOffset, heardTime } from "./audio/latency";
 import { Scheduler } from "./audio/scheduler";
+import { REVERB_SECONDS } from "./audio/effects";
 import { encodeWav, foldTail } from "./audio/wav";
 import { beatLoop } from "./beats";
 import { cleanName, findBeat, loadMyBeats, saveMyBeats, withBeat, withoutBeat } from "./myBeats";
@@ -20,7 +21,7 @@ import { View } from "./ui/view";
 
 const SAVE_DELAY_MS = 400;
 /** Seconds rendered past the loop's end for an export, for sounds that ring on. */
-const EXPORT_TAIL = 3;
+const EXPORT_TAIL = 3 + REVERB_SECONDS;
 
 const looper = new Looper();
 const session = loadSession();

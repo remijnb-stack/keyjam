@@ -1,4 +1,4 @@
-// One synth note in Web Audio: oscillators -> low-pass filter -> envelope.
+// One synth note in Web Audio: oscillators -> low-pass filter -> (drive) -> envelope.
 // It sounds until it is released; then it fades out over the release time.
 
 import { envelopeAt, frequency, type Patch } from "../instruments";
@@ -15,8 +15,16 @@ export interface SynthNodes {
   peak: number;
 }
 
-/** Starts a note at `time` (audio clock) and connects it to `out`. */
-export function startSynth(ctx: BaseAudioContext, out: AudioNode, patch: Patch, note: number, time: number, velocity: number): SynthNodes {
+/** Starts a note at `time` (audio clock) and connects it to `out`, through `drive` if given. */
+export function startSynth(
+  ctx: BaseAudioContext,
+  out: AudioNode,
+  patch: Patch,
+  note: number,
+  time: number,
+  velocity: number,
+  drive?: WaveShaperNode,
+): SynthNodes {
   const filter = ctx.createBiquadFilter();
   filter.type = "lowpass";
   filter.Q.value = patch.filter.q;
@@ -59,7 +67,13 @@ export function startSynth(ctx: BaseAudioContext, out: AudioNode, patch: Patch, 
     sources.push(lfo);
   }
 
-  filter.connect(envelope).connect(out);
+  if (drive) {
+    filter.connect(drive).connect(envelope);
+    all.push(drive);
+  } else {
+    filter.connect(envelope);
+  }
+  envelope.connect(out);
   return { sources, filter, envelope, all, start: time, peak };
 }
 

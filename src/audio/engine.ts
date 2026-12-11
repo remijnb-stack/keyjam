@@ -7,6 +7,7 @@ import type { Patch } from "../instruments";
 import type { Pad } from "../kit";
 import { SAMPLE_BY_ID } from "../library";
 import { cutoffHz, lengthEnvelope, playbackRate, type SoundSettings } from "../sound";
+import { driveCurve, reverbImpulse, reverbSend } from "./effects";
 import { LiveTiming } from "./liveTiming";
 import { softClipCurve } from "./softClip";
 import { releaseSynth, startSynth } from "./synth";
@@ -44,10 +45,17 @@ export interface PlayingNote {
 /** Decoded samples by library id; null when loading failed. */
 type Buffers = Map<string, AudioBuffer | null>;
 
-/** Plays sounds into one audio context, through a soft clipper. */
+/** The reverb's impulse response by sample rate, made once. */
+const impulses = new Map<number, ReturnType<typeof reverbImpulse>>();
+
+/** Plays sounds into one audio context, through a soft clipper. Sounds can send some of themselves to a shared reverb. */
 export class Mixer {
   private readonly out: AudioNode;
   private readonly voices = new Set<Voice>();
+  /** Drive curves by amount in whole percent. */
+  private readonly curves = new Map<number, Float32Array<ArrayBuffer>>();
+  /** The reverb's input; made when a sound first sends to it. */
+  private reverbIn?: AudioNode;
 
   constructor(
     readonly ctx: BaseAudioContext,
@@ -92,25 +100,33 @@ export class Mixer {
       gain.gain.linearRampToValueAtTime(0, time + envelope.stopAt);
     }
 
-    let filter: BiquadFilterNode | undefined;
+    // sample -> tone filter -> drive -> volume -> out, and to the reverb.
+    const nodes: AudioNode[] = [source, gain];
+    let chain: AudioNode = source;
     if (sound.tone < 1) {
-      filter = this.ctx.createBiquadFilter();
+      const filter = this.ctx.createBiquadFilter();
       filter.type = "lowpass";
       filter.frequency.value = cutoffHz(sound.tone);
-      source.connect(filter).connect(gain);
-    } else {
-      source.connect(gain);
+      chain = chain.connect(filter);
+      nodes.push(filter);
     }
-    gain.connect(this.out);
+    const shaper = this.shaper(sound.drive);
+    if (shaper) {
+      chain = chain.connect(shaper);
+      nodes.push(shaper);
+    }
+    chain.connect(gain).connect(this.out);
+    this.sendToReverb(gain, sound.reverb, nodes);
     source.start(time);
     if (envelope) source.stop(time + envelope.stopAt + 0.01);
-    const nodes: AudioNode[] = filter ? [source, filter, gain] : [source, gain];
     this.track({ sources: [source], nodes, gain, start: time, choke: pad.choke, live });
   }
 
   /** Starts a synth note with `patch` (an instrument as the player shaped it); it sounds until it is released. */
   startNote(patch: Patch, note: number, { time = this.ctx.currentTime, velocity = 1, live = false }: PlayOptions = {}): PlayingNote {
-    const nodes = startSynth(this.ctx, this.out, patch, note, time, velocity);
+    const shaper = this.shaper(patch.drive ?? 0);
+    const nodes = startSynth(this.ctx, this.out, patch, note, time, velocity, shaper);
+    this.sendToReverb(nodes.envelope, patch.reverb ?? 0, nodes.all);
     this.track({ sources: nodes.sources, nodes: nodes.all, gain: nodes.envelope, start: time, live });
     let released = false;
     return {
@@ -149,6 +165,50 @@ export class Mixer {
         this.voices.delete(voice);
       }
     }
+  }
+
+  /** A drive stage for `amount` (0..1), or none at 0. */
+  private shaper(amount: number): WaveShaperNode | undefined {
+    const percent = Math.round(amount * 100);
+    if (percent <= 0) return undefined;
+    let curve = this.curves.get(percent);
+    if (!curve) {
+      curve = driveCurve(percent / 100);
+      this.curves.set(percent, curve);
+    }
+    const shaper = this.ctx.createWaveShaper();
+    shaper.curve = curve;
+    // Less of the harsh aliasing that hard drive adds to high notes.
+    shaper.oversample = "2x";
+    return shaper;
+  }
+
+  /** Sends `amount` (0..1) of a sound to the reverb; the send joins `nodes`, to disconnect with the sound. */
+  private sendToReverb(from: AudioNode, amount: number, nodes: AudioNode[]): void {
+    if (amount <= 0) return;
+    const send = this.ctx.createGain();
+    send.gain.value = reverbSend(amount);
+    from.connect(send).connect(this.reverb());
+    nodes.push(send);
+  }
+
+  /** The shared reverb: a convolver with a made-up room, into the master. Made the first time it's needed. */
+  private reverb(): AudioNode {
+    if (this.reverbIn) return this.reverbIn;
+    const rate = this.ctx.sampleRate;
+    let impulse = impulses.get(rate);
+    if (!impulse) {
+      impulse = reverbImpulse(rate);
+      impulses.set(rate, impulse);
+    }
+    const buffer = this.ctx.createBuffer(2, impulse[0].length, rate);
+    buffer.copyToChannel(impulse[0], 0);
+    buffer.copyToChannel(impulse[1], 1);
+    const convolver = this.ctx.createConvolver();
+    convolver.buffer = buffer;
+    convolver.connect(this.out);
+    this.reverbIn = convolver;
+    return convolver;
   }
 
   /** Keeps a started sound until it ends, then disconnects it. */

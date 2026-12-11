@@ -1,5 +1,5 @@
 // How the player has shaped each instrument in piano mode: Tone, Attack,
-// Release and Volume. Pure, so the mapping from settings to a synth patch
+// Release, Volume, Drive and Reverb. Pure, so the mapping from settings to a synth patch
 // can be tested. Like a pad's sound, the settings belong to the instrument,
 // so notes already recorded follow them.
 
@@ -14,6 +14,10 @@ export interface SynthSettings {
   release: number;
   /** 0..1; 0.8 is the instrument as made, so there is a little room to go louder. */
   volume: number;
+  /** Saturation, 0..1; 0 is the instrument as made. */
+  drive: number;
+  /** How much goes to the shared reverb, 0..1. */
+  reverb: number;
 }
 
 /** Every instrument's settings, by sound. */
@@ -30,7 +34,7 @@ const CUTOFF = { min: 30, max: 20_000 };
 /** The instrument as it was made. */
 export function defaultSynthSettings(sound: SynthSound): SynthSettings {
   const patch = PATCHES[sound];
-  return { tone: 0.5, attack: patch.attack, release: patch.release, volume: DESIGNED_VOLUME };
+  return { tone: 0.5, attack: patch.attack, release: patch.release, volume: DESIGNED_VOLUME, drive: 0, reverb: 0 };
 }
 
 export const DEFAULT_INSTRUMENTS = Object.fromEntries(SYNTH_SOUNDS.map(({ id }) => [id, defaultSynthSettings(id)])) as Instruments;
@@ -50,6 +54,8 @@ export function cleanSynthSettings(sound: SynthSound, settings: SynthSettings): 
     attack: clamp(valid(settings.attack, made.attack), ATTACK_RANGE.min, ATTACK_RANGE.max),
     release: clamp(valid(settings.release, made.release), RELEASE_RANGE.min, RELEASE_RANGE.max),
     volume: clamp(valid(settings.volume, made.volume), 0, 1),
+    drive: clamp(valid(settings.drive, made.drive), 0, 1),
+    reverb: clamp(valid(settings.reverb, made.reverb), 0, 1),
   };
 }
 
@@ -68,6 +74,9 @@ export function shapePatch(patch: Patch, settings: SynthSettings): Patch {
     attack: settings.attack,
     release: settings.release,
     level: patch.level * (settings.volume / DESIGNED_VOLUME),
+    // Left out at 0, so an instrument as made is exactly its patch.
+    ...(settings.drive > 0 && { drive: settings.drive }),
+    ...(settings.reverb > 0 && { reverb: settings.reverb }),
   };
 }
 
