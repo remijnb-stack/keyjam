@@ -146,15 +146,21 @@ before you fill a layer by hand).
 ## Beats
 
 Press `B` (or **Beats**) for ready-made beats to start from: House, Techno,
-Hip-hop, Trap, Electro, Breakbeat and Reggae, three of each. 1 is basic,
-2 is how the genre usually sounds, 3 is fuller; Reggae has the three
-classic drum styles, One drop, Rockers and Steppers. Hover a button to see
-its name.
+Hip-hop, Trap, Electro, Breakbeat, Reggae and Dub, three of each. 1 is
+basic, 2 is how the genre usually sounds, 3 is fuller; Reggae and Dub have
+the three classic drum styles, One drop, Rockers and Steppers. Hover a
+button to see its name.
+
+Dub is reggae in an echo chamber: slow (72 BPM), with a deep sub bass and
+sparse skanks, and the rimshot, snare and skank drifting off into the delay
+and the reverb. Picking a Dub beat turns up **Delay** and **Reverb** on the
+pads and instrument it uses (nothing else about your sounds changes), and
+`Ctrl+Z` turns them back.
 
 Picking a beat replaces your loop: its layers, tempo, loop length,
 metronome, and the piano's root and scale. If the loop is playing it
 switches at once and stays in time; if it's stopped, the beat starts
-playing. `Ctrl+Z` brings back the loop you had. You can't pick a beat while
+playing. `Ctrl+Z` brings back the loop you had (and, for Dub, the effects). You can't pick a beat while
 recording.
 
 Each part of a beat is its own layer: Kick, Snare/Clap, Hats, Percussion,

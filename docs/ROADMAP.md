@@ -201,7 +201,8 @@ this order.
 - [ ] A *Swing* knob for everything you play and record
 - [x] Drive and reverb on every pad and instrument
 - [x] An echo / delay effect
-- [ ] Dub beats (now that there's a delay)
+- [x] Dub beats: One drop, Rockers and Steppers at 72 BPM, which set Delay
+      and Reverb on the pads and instrument they use (undo puts them back)
 
 - [ ] Switch between drum kits
 - [ ] Drop in your own samples

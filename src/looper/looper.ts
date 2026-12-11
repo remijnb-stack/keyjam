@@ -103,7 +103,7 @@ interface Snapshot {
   bars: LoopBars;
   nextNumber: number;
   /** Only before a beat was picked: what picking it changed besides the layers. */
-  beforeBeat?: { bpm: number; metronome: boolean; key: MusicalKey };
+  beforeBeat?: { bpm: number; metronome: boolean; key: MusicalKey; putBack?: () => void };
   /** Only before a transpose: the piano's key, which moved along with the notes. */
   keyBefore?: MusicalKey;
 }
@@ -479,6 +479,7 @@ export class Looper {
     if (!before) return snapshot.keyBefore ?? null;
     this.setBpm(before.bpm, now);
     this.metronome = before.metronome;
+    before.putBack?.();
     return before.key;
   }
 
@@ -519,11 +520,12 @@ export class Looper {
   /**
    * Picking a beat: replaces the layers, tempo, loop length and metronome
    * (not quantize). Playing, it keeps the beat in the bar; stopped, it starts
-   * at once. `keyNow` is the piano's key, which undo hands back.
+   * at once. `keyNow` is the piano's key, which undo hands back; undo also
+   * calls `putBack`, for anything else picking the beat changed (its effects).
    */
-  replaceLoop(saved: SavedLoop, now: number, keyNow: MusicalKey): void {
+  replaceLoop(saved: SavedLoop, now: number, keyNow: MusicalKey, putBack?: () => void): void {
     if (this.take !== null) return;
-    this.remember(null, { bpm: this.bpm, metronome: this.metronome, key: { ...keyNow } });
+    this.remember(null, { bpm: this.bpm, metronome: this.metronome, key: { ...keyNow }, putBack });
     this.layerList = this.layersFrom(saved);
     this.bars = saved.bars;
     this.metronome = saved.metronome;
