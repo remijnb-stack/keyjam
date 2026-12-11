@@ -1,4 +1,4 @@
-// Drive and reverb. Pure, so the curves and the room can be tested; the
+// Drive, reverb and delay. Pure, so the curves and the room can be tested; the
 // Mixer turns them into Web Audio nodes.
 
 /** Seconds the reverb rings on: the room's size. */
@@ -25,9 +25,29 @@ export function driveMakeup(amount: number): number {
   return 1 / (1 + 1.5 * amount);
 }
 
-/** Gain into the reverb for a send of `amount` (0..1). */
-export function reverbSend(amount: number): number {
+/** Gain into the reverb or the delay for a send of `amount` (0..1). */
+export function effectSend(amount: number): number {
   return amount;
+}
+
+/** The delay's echo comes this many beats after the sound: a dotted eighth, which bounces across the beat. */
+export const DELAY_BEATS = 0.75;
+/** Each echo is this much of the one before. */
+export const DELAY_FEEDBACK = 0.45;
+/** Each echo is a little duller than the one before: a low-pass in the loop, in Hz. */
+export const DELAY_CUTOFF = 3500;
+/** The longest echo time the delay allows, in seconds (a dotted eighth at 22 BPM). */
+export const MAX_DELAY_SECONDS = 2;
+
+/** Seconds between echoes at `bpm`. */
+export function delaySeconds(bpm: number): number {
+  return Math.min(MAX_DELAY_SECONDS, (DELAY_BEATS * 60) / bpm);
+}
+
+/** Seconds until the echoes have died away (to -60 dB) at `bpm`. */
+export function delayTailSeconds(bpm: number): number {
+  const echoes = Math.log(0.001) / Math.log(DELAY_FEEDBACK);
+  return Math.ceil(echoes) * delaySeconds(bpm);
 }
 
 /**

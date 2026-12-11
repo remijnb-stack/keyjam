@@ -43,28 +43,30 @@ describe("synth settings", () => {
   });
 
   it("sets attack and release, and scales the volume around the instrument as made", () => {
-    const shaped = shapePatch(PATCHES.pad, { tone: 0.5, attack: 1.5, release: 3, volume: 0.4, drive: 0, reverb: 0 });
+    const shaped = shapePatch(PATCHES.pad, { tone: 0.5, attack: 1.5, release: 3, volume: 0.4, drive: 0, reverb: 0, delay: 0 });
     expect(shaped).toMatchObject({ attack: 1.5, release: 3, level: PATCHES.pad.level / 2 });
   });
 
   it("adds drive and reverb only when they're turned up", () => {
-    const shaped = shapePatch(PATCHES.lead, { ...DEFAULT_INSTRUMENTS.lead, drive: 0.6, reverb: 0.3 });
-    expect(shaped).toMatchObject({ drive: 0.6, reverb: 0.3 });
+    const shaped = shapePatch(PATCHES.lead, { ...DEFAULT_INSTRUMENTS.lead, drive: 0.6, reverb: 0.3, delay: 0.5 });
+    expect(shaped).toMatchObject({ drive: 0.6, reverb: 0.3, delay: 0.5 });
     expect(shapePatch(PATCHES.lead, DEFAULT_INSTRUMENTS.lead)).not.toHaveProperty("drive");
     expect(shapePatch(PATCHES.lead, DEFAULT_INSTRUMENTS.lead)).not.toHaveProperty("reverb");
+    expect(shapePatch(PATCHES.lead, DEFAULT_INSTRUMENTS.lead)).not.toHaveProperty("delay");
   });
 
   it("clamps settings to their ranges, and replaces what isn't a number with the default", () => {
-    expect(cleanSynthSettings("lead", { tone: 2, attack: 0, release: 99, volume: -1, drive: 5, reverb: -1 })).toEqual({
+    expect(cleanSynthSettings("lead", { tone: 2, attack: 0, release: 99, volume: -1, drive: 5, reverb: -1, delay: 2 })).toEqual({
       tone: 1,
       attack: ATTACK_RANGE.min,
       release: RELEASE_RANGE.max,
       volume: 0,
       drive: 1,
       reverb: 0,
+      delay: 1,
     });
     expect(
-      cleanSynthSettings("pad", { tone: NaN, attack: NaN, release: Infinity, volume: NaN, drive: NaN, reverb: NaN }),
+      cleanSynthSettings("pad", { tone: NaN, attack: NaN, release: Infinity, volume: NaN, drive: NaN, reverb: NaN, delay: NaN }),
     ).toEqual(defaultSynthSettings("pad"));
   });
 });

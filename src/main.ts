@@ -2,7 +2,7 @@ import "./style.css";
 import { AudioEngine, type Mixer, type PlayingNote } from "./audio/engine";
 import { clampOffset, heardTime } from "./audio/latency";
 import { Scheduler } from "./audio/scheduler";
-import { REVERB_SECONDS } from "./audio/effects";
+import { delayTailSeconds, REVERB_SECONDS } from "./audio/effects";
 import { encodeWav, foldTail } from "./audio/wav";
 import { beatLoop } from "./beats";
 import { cleanName, findBeat, loadMyBeats, saveMyBeats, withBeat, withoutBeat } from "./myBeats";
@@ -20,7 +20,7 @@ import type { Param } from "./ui/sound";
 import { View } from "./ui/view";
 
 const SAVE_DELAY_MS = 400;
-/** Seconds rendered past the loop's end for an export, for sounds that ring on. */
+/** Seconds rendered past the loop's end for an export, for sounds that ring on (plus the delay's echoes, which follow the tempo). */
 const EXPORT_TAIL = 3 + REVERB_SECONDS;
 
 const looper = new Looper();
@@ -198,7 +198,7 @@ async function exportWav(): Promise<void> {
   const name = `keyjam-${looper.bpm}bpm-${looper.bars}bar${looper.bars > 1 ? "s" : ""}.wav`;
   view.setExporting(true, looper);
   try {
-    const rendered = await audio.render(seconds + EXPORT_TAIL, (mixer) => {
+    const rendered = await audio.render(seconds + EXPORT_TAIL + delayTailSeconds(looper.bpm), looper.bpm, (mixer) => {
       for (const event of looper.loopEvents()) playEvent(mixer, event, (event.beat * 60) / looper.bpm);
     });
     const frames = Math.round(seconds * rendered.sampleRate);
@@ -222,6 +222,7 @@ async function loadKitSamples(): Promise<void> {
 
 function frame(): void {
   if (engine) {
+    engine.setTempo(looper.bpm);
     view.render(looper, engine.ctx.currentTime);
     view.renderAudio(engine.latency, offsetMs);
   }

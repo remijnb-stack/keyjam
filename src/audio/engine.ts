@@ -7,7 +7,7 @@ import type { Patch } from "../instruments";
 import type { Pad } from "../kit";
 import { SAMPLE_BY_ID } from "../library";
 import { cutoffHz, lengthEnvelope, playbackRate, type SoundSettings } from "../sound";
-import { driveCurve, reverbImpulse, reverbSend } from "./effects";
+import { DELAY_CUTOFF, DELAY_FEEDBACK, delaySeconds, driveCurve, MAX_DELAY_SECONDS, reverbImpulse, effectSend } from "./effects";
 import { LiveTiming } from "./liveTiming";
 import { softClipCurve } from "./softClip";
 import { releaseSynth, startSynth } from "./synth";
@@ -48,7 +48,7 @@ type Buffers = Map<string, AudioBuffer | null>;
 /** The reverb's impulse response by sample rate, made once. */
 const impulses = new Map<number, ReturnType<typeof reverbImpulse>>();
 
-/** Plays sounds into one audio context, through a soft clipper. Sounds can send some of themselves to a shared reverb. */
+/** Plays sounds into one audio context, through a soft clipper. Sounds can send some of themselves to a shared reverb and delay. */
 export class Mixer {
   private readonly out: AudioNode;
   private readonly voices = new Set<Voice>();
@@ -56,6 +56,9 @@ export class Mixer {
   private readonly curves = new Map<number, Float32Array<ArrayBuffer>>();
   /** The reverb's input; made when a sound first sends to it. */
   private reverbIn?: AudioNode;
+  /** The delay, made when a sound first sends to it; its echo time follows the tempo. */
+  private delayLine?: DelayNode;
+  private bpm = 90;
 
   constructor(
     readonly ctx: BaseAudioContext,
@@ -116,7 +119,8 @@ export class Mixer {
       nodes.push(shaper);
     }
     chain.connect(gain).connect(this.out);
-    this.sendToReverb(gain, sound.reverb, nodes);
+    this.send(gain, sound.reverb, () => this.reverb(), nodes);
+    this.send(gain, sound.delay, () => this.delay(), nodes);
     source.start(time);
     if (envelope) source.stop(time + envelope.stopAt + 0.01);
     this.track({ sources: [source], nodes, gain, start: time, choke: pad.choke, live });
@@ -126,7 +130,8 @@ export class Mixer {
   startNote(patch: Patch, note: number, { time = this.ctx.currentTime, velocity = 1, live = false }: PlayOptions = {}): PlayingNote {
     const shaper = this.shaper(patch.drive ?? 0);
     const nodes = startSynth(this.ctx, this.out, patch, note, time, velocity, shaper);
-    this.sendToReverb(nodes.envelope, patch.reverb ?? 0, nodes.all);
+    this.send(nodes.envelope, patch.reverb ?? 0, () => this.reverb(), nodes.all);
+    this.send(nodes.envelope, patch.delay ?? 0, () => this.delay(), nodes.all);
     this.track({ sources: nodes.sources, nodes: nodes.all, gain: nodes.envelope, start: time, live });
     let released = false;
     return {
@@ -183,13 +188,37 @@ export class Mixer {
     return shaper;
   }
 
-  /** Sends `amount` (0..1) of a sound to the reverb; the send joins `nodes`, to disconnect with the sound. */
-  private sendToReverb(from: AudioNode, amount: number, nodes: AudioNode[]): void {
+  /** The tempo the delay's echoes follow. */
+  setTempo(bpm: number): void {
+    if (bpm === this.bpm) return;
+    this.bpm = bpm;
+    // A short glide, so the echoes don't click when the tempo changes.
+    this.delayLine?.delayTime.setTargetAtTime(delaySeconds(bpm), this.ctx.currentTime, 0.05);
+  }
+
+  /** Sends `amount` (0..1) of a sound to an effect; the send joins `nodes`, to disconnect with the sound. */
+  private send(from: AudioNode, amount: number, effect: () => AudioNode, nodes: AudioNode[]): void {
     if (amount <= 0) return;
     const send = this.ctx.createGain();
-    send.gain.value = reverbSend(amount);
-    from.connect(send).connect(this.reverb());
+    send.gain.value = effectSend(amount);
+    from.connect(send).connect(effect());
     nodes.push(send);
+  }
+
+  /** The shared delay: a delay line feeding back through a low-pass, so each echo is quieter and duller. */
+  private delay(): AudioNode {
+    if (this.delayLine) return this.delayLine;
+    const line = this.ctx.createDelay(MAX_DELAY_SECONDS);
+    line.delayTime.value = delaySeconds(this.bpm);
+    const dull = this.ctx.createBiquadFilter();
+    dull.type = "lowpass";
+    dull.frequency.value = DELAY_CUTOFF;
+    const feedback = this.ctx.createGain();
+    feedback.gain.value = DELAY_FEEDBACK;
+    line.connect(dull).connect(feedback).connect(line);
+    dull.connect(this.out);
+    this.delayLine = line;
+    return line;
   }
 
   /** The shared reverb: a convolver with a made-up room, into the master. Made the first time it's needed. */
@@ -311,14 +340,22 @@ export class AudioEngine {
     this.mixer.cancelAfter(time);
   }
 
+  /** The tempo the delay's echoes follow. */
+  setTempo(bpm: number): void {
+    this.mixer.setTempo(bpm);
+  }
+
   /**
    * Renders `seconds` of stereo sound offline, with the samples loaded so
-   * far. `book` schedules the sounds on a Mixer of its own, from time 0.
+   * far, at `bpm` for the delay. `book` schedules the sounds on a Mixer of
+   * its own, from time 0.
    */
-  render(seconds: number, book: (mixer: Mixer) => void): Promise<AudioBuffer> {
+  render(seconds: number, bpm: number, book: (mixer: Mixer) => void): Promise<AudioBuffer> {
     const rate = this.ctx.sampleRate;
     const ctx = new OfflineAudioContext(2, Math.ceil(seconds * rate), rate);
-    book(new Mixer(ctx, this.buffers));
+    const mixer = new Mixer(ctx, this.buffers);
+    mixer.setTempo(bpm);
+    book(mixer);
     return ctx.startRendering();
   }
 }

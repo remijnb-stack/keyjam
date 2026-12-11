@@ -1,5 +1,5 @@
 // The Sound block in the side bar: pick a sample for the selected pad and
-// shape it with Pitch, Tone, Length, Volume, Drive and Reverb. Samples are grouped by type;
+// shape it with Pitch, Tone, Length, Volume, Drive, Reverb and Delay. Samples are grouped by type;
 // sounds sampled at several knob positions show them as a grid of buttons.
 
 import { DEFAULT_KIT, type Kit, PAD_BY_ID } from "../kit";
@@ -8,7 +8,7 @@ import { MIN_LENGTH, PITCH_RANGE, type SoundSettings } from "../sound";
 import { button, h, keysOrTouch, setText } from "./dom";
 import { percent, type Slider, slider } from "./slider";
 
-export type Param = "pitch" | "tone" | "length" | "volume" | "drive" | "reverb";
+export type Param = "pitch" | "tone" | "length" | "volume" | "drive" | "reverb" | "delay";
 
 export interface SoundHandlers {
   choose(padId: string, sampleId: string): void;
@@ -60,6 +60,7 @@ export class SoundPanel {
       this.slider("volume", "Volume", 0, 100, (p) => p / 100, (s) => s * 100, percent),
       this.slider("drive", "Drive", 0, 100, (p) => p / 100, (s) => s * 100, percent),
       this.slider("reverb", "Reverb", 0, 100, (p) => p / 100, (s) => s * 100, percent),
+      this.slider("delay", "Delay", 0, 100, (p) => p / 100, (s) => s * 100, percent),
     ];
 
     this.body = h(

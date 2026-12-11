@@ -92,9 +92,10 @@ export interface Patch {
   level: number;
   /** Wobbles the pitch by `depth` cents, `rate` times a second, fading in over `delay` seconds. */
   vibrato?: { rate: number; depth: number; delay: number };
-  /** Effects the player added, 0..1: saturation, and how much goes to the reverb. None when left out. */
+  /** Effects the player added, 0..1: saturation, and how much goes to the reverb and the delay. None when left out. */
   drive?: number;
   reverb?: number;
+  delay?: number;
 }
 
 /**

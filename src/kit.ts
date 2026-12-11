@@ -55,7 +55,7 @@ export const PAD_BY_ID = new Map(PADS.map((p) => [p.id, p]));
 export const PAD_BY_CODE = new Map(PADS.map((p) => [p.code, p]));
 
 export const DEFAULT_KIT: Kit = Object.fromEntries(
-  DEFAULTS.map(([, , id, sample, volume]) => [id, { sample, pitch: 0, tone: 1, length: 1, volume, drive: 0, reverb: 0 }]),
+  DEFAULTS.map(([, , id, sample, volume]) => [id, { sample, pitch: 0, tone: 1, length: 1, volume, drive: 0, reverb: 0, delay: 0 }]),
 );
 
 export function copyKit(kit: Kit): Kit {

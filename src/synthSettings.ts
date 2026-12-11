@@ -1,5 +1,5 @@
 // How the player has shaped each instrument in piano mode: Tone, Attack,
-// Release, Volume, Drive and Reverb. Pure, so the mapping from settings to a synth patch
+// Release, Volume, Drive, Reverb and Delay. Pure, so the mapping from settings to a synth patch
 // can be tested. Like a pad's sound, the settings belong to the instrument,
 // so notes already recorded follow them.
 
@@ -18,6 +18,8 @@ export interface SynthSettings {
   drive: number;
   /** How much goes to the shared reverb, 0..1. */
   reverb: number;
+  /** How much goes to the shared delay (echoes on the beat), 0..1. */
+  delay: number;
 }
 
 /** Every instrument's settings, by sound. */
@@ -34,7 +36,7 @@ const CUTOFF = { min: 30, max: 20_000 };
 /** The instrument as it was made. */
 export function defaultSynthSettings(sound: SynthSound): SynthSettings {
   const patch = PATCHES[sound];
-  return { tone: 0.5, attack: patch.attack, release: patch.release, volume: DESIGNED_VOLUME, drive: 0, reverb: 0 };
+  return { tone: 0.5, attack: patch.attack, release: patch.release, volume: DESIGNED_VOLUME, drive: 0, reverb: 0, delay: 0 };
 }
 
 export const DEFAULT_INSTRUMENTS = Object.fromEntries(SYNTH_SOUNDS.map(({ id }) => [id, defaultSynthSettings(id)])) as Instruments;
@@ -56,6 +58,7 @@ export function cleanSynthSettings(sound: SynthSound, settings: SynthSettings): 
     volume: clamp(valid(settings.volume, made.volume), 0, 1),
     drive: clamp(valid(settings.drive, made.drive), 0, 1),
     reverb: clamp(valid(settings.reverb, made.reverb), 0, 1),
+    delay: clamp(valid(settings.delay, made.delay), 0, 1),
   };
 }
 
@@ -77,6 +80,7 @@ export function shapePatch(patch: Patch, settings: SynthSettings): Patch {
     // Left out at 0, so an instrument as made is exactly its patch.
     ...(settings.drive > 0 && { drive: settings.drive }),
     ...(settings.reverb > 0 && { reverb: settings.reverb }),
+    ...(settings.delay > 0 && { delay: settings.delay }),
   };
 }
 

@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { driveCurve, driveMakeup, REVERB_SECONDS, reverbImpulse, reverbSend } from "./effects";
+import {
+  DELAY_FEEDBACK,
+  delaySeconds,
+  delayTailSeconds,
+  driveCurve,
+  driveMakeup,
+  effectSend,
+  MAX_DELAY_SECONDS,
+  REVERB_SECONDS,
+  reverbImpulse,
+} from "./effects";
 
 describe("drive", () => {
   it("bends the sound more as the amount rises", () => {
@@ -51,7 +61,25 @@ describe("reverb", () => {
   });
 
   it("sends nothing at 0 and all of the sound at 1", () => {
-    expect(reverbSend(0)).toBe(0);
-    expect(reverbSend(1)).toBe(1);
+    expect(effectSend(0)).toBe(0);
+    expect(effectSend(1)).toBe(1);
+  });
+});
+
+describe("delay", () => {
+  it("echoes a dotted eighth after the sound", () => {
+    expect(delaySeconds(60)).toBe(0.75);
+    expect(delaySeconds(120)).toBe(0.375);
+  });
+
+  it("stays inside the delay line at the slowest tempos", () => {
+    expect(delaySeconds(20)).toBe(MAX_DELAY_SECONDS);
+  });
+
+  it("lets the echoes die away to -60 dB", () => {
+    const tail = delayTailSeconds(120);
+    const echoes = tail / delaySeconds(120);
+    expect(DELAY_FEEDBACK ** echoes).toBeLessThanOrEqual(0.001);
+    expect(DELAY_FEEDBACK ** (echoes - 1)).toBeGreaterThan(0.001);
   });
 });

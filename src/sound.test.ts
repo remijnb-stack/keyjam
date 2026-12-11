@@ -34,7 +34,7 @@ describe("default kit", () => {
 
 describe("sound settings", () => {
   it("keeps values in range", () => {
-    expect(cleanSettings({ sample: "CP", pitch: 30, tone: 2, length: 0, volume: -1, drive: 3, reverb: -2 })).toEqual({
+    expect(cleanSettings({ sample: "CP", pitch: 30, tone: 2, length: 0, volume: -1, drive: 3, reverb: -2, delay: 4 })).toEqual({
       sample: "CP",
       pitch: 12,
       tone: 1,
@@ -42,11 +42,12 @@ describe("sound settings", () => {
       volume: 0,
       drive: 1,
       reverb: 0,
+      delay: 1,
     });
   });
 
   it("rejects a sample that doesn't exist", () => {
-    expect(cleanSettings({ sample: "XX", pitch: 0, tone: 1, length: 1, volume: 1, drive: 0, reverb: 0 })).toBeNull();
+    expect(cleanSettings({ sample: "XX", pitch: 0, tone: 1, length: 1, volume: 1, drive: 0, reverb: 0, delay: 0 })).toBeNull();
   });
 
   it("shifts pitch by playback speed: an octave doubles it", () => {
