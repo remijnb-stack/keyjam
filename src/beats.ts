@@ -1,7 +1,9 @@
-// Ready-made beats to start from: seven genres, three of each. Picking one
+// Ready-made beats to start from: eight genres, three of each. Picking one
 // replaces the loop (Looper.replaceLoop) and sets the piano's key. Beats only
 // place hits on the player's own pads and play the synth instruments; they
-// never change the kit.
+// never change which samples the kit plays or how. The one exception is
+// effects: a beat that needs them (Dub) sets the Reverb and Delay of the pads
+// and instruments it uses, and undo puts them back.
 //
 // Beats are written to be read and changed by hand:
 // - Drums: one character per 1/16 note. `X` loud, `x` normal, `o` soft,
@@ -16,8 +18,10 @@
 //   a triplet feel. It is baked into the timing, just off the grid.
 
 import { MIN_NOTE, MAX_NOTE, type SynthSound } from "./instruments";
+import type { Kit } from "./kit";
 import { type LoopBars, type SavedLoop, BEATS_PER_BAR, STEPS_PER_BEAT } from "./looper/looper";
 import type { MusicalKey } from "./settings";
+import type { Instruments } from "./synthSettings";
 
 export type PartName = "Kick" | "Snare/Clap" | "Hats" | "Percussion" | "Bass" | "Chords" | "Acid";
 
@@ -37,6 +41,43 @@ export interface Beat {
   /** Where the second 1/16 (or 1/8) of each pair lands, in % of the pair. */
   swing?: { note: 8 | 16; percent: number };
   layers: BeatLayer[];
+  /** Reverb and Delay the beat sets on pads and instruments, where its sound depends on them (Dub). */
+  effects?: BeatEffects;
+}
+
+/** How much of a sound goes to the reverb and the delay, 0..1. */
+export interface Sends {
+  reverb?: number;
+  delay?: number;
+}
+
+export interface BeatEffects {
+  pads?: Record<string, Sends>;
+  instruments?: Partial<Record<SynthSound, Sends>>;
+}
+
+/** The kit and instruments with `effects` set; everything else stays as it was. */
+export function withSends(kit: Kit, instruments: Instruments, effects: BeatEffects): { kit: Kit; instruments: Instruments } {
+  const next = { kit: { ...kit }, instruments: { ...instruments } };
+  for (const [pad, sends] of Object.entries(effects.pads ?? {})) {
+    if (next.kit[pad]) next.kit[pad] = { ...next.kit[pad], ...sends };
+  }
+  for (const [sound, sends] of Object.entries(effects.instruments ?? {}) as [SynthSound, Sends][]) {
+    next.instruments[sound] = { ...next.instruments[sound], ...sends };
+  }
+  return next;
+}
+
+/** The sends `effects` would change, as they are now: what undo puts back. */
+export function currentSends(kit: Kit, instruments: Instruments, effects: BeatEffects): BeatEffects {
+  const pick = (from: Sends, sends: Sends): Sends =>
+    Object.fromEntries(Object.keys(sends).map((name) => [name, from[name as keyof Sends]]));
+  return {
+    pads: Object.fromEntries(Object.entries(effects.pads ?? {}).flatMap(([pad, sends]) => (kit[pad] ? [[pad, pick(kit[pad], sends)]] : []))),
+    instruments: Object.fromEntries(
+      (Object.entries(effects.instruments ?? {}) as [SynthSound, Sends][]).map(([sound, sends]) => [sound, pick(instruments[sound], sends)]),
+    ),
+  };
 }
 
 const LEVELS: Record<string, number> = { X: 1, x: 0.7, o: 0.4 };
@@ -652,5 +693,92 @@ const REGGAE: Beat[] = [
   },
 ];
 
+// Dub: reggae taken apart and put in an echo chamber. Counted slow (72 BPM),
+// unlike Reggae, so the delay's dotted eighth lands where a dub echo does,
+// over half a second after the rim, the snare or the skank. A deep sub bass
+// stays dry; the drums and chords drift off into the delay and the reverb.
+const AM = "A3+C4+E4";
+const DM = "A3+D4+F4";
+const EM = "G3+B3+E4";
+const DUB_SWING = { note: 16, percent: 60 } as const;
+/** One skank on beat 2 or 4 lets the echoes fill the rest of the bar. */
+const lateSkank = (c: string) => `. . . . . . . . . . . . ${c} - . .`;
+
+const DUB: Beat[] = [
+  {
+    genre: "Dub",
+    variant: 1,
+    style: "One drop",
+    bpm: 72,
+    bars: 2,
+    key: A_MINOR,
+    swing: DUB_SWING,
+    layers: [
+      { name: "Kick", pads: { kick: DROP } },
+      { name: "Snare/Clap", pads: { rim: DROP } },
+      { name: "Hats", pads: { "hat-closed": "x.o. x.o. x.o. x.o." } },
+      {
+        name: "Bass",
+        sound: "sub",
+        notes: ". . A1 - - - . . C2 - E2 - D2 - C2 - | . . D2 - - - . . F2 - A1 - - . C2 -",
+      },
+      { name: "Chords", sound: "epiano", notes: `${skank(AM)} | ${lateSkank(DM)}` },
+    ],
+    effects: {
+      pads: { rim: { delay: 0.55, reverb: 0.35 } },
+      instruments: { epiano: { delay: 0.45, reverb: 0.3 } },
+    },
+  },
+  {
+    genre: "Dub",
+    variant: 2,
+    style: "Rockers",
+    bpm: 72,
+    bars: 2,
+    key: A_MINOR,
+    swing: DUB_SWING,
+    layers: [
+      { name: "Kick", pads: { kick: "X... .... X... ...." } },
+      { name: "Snare/Clap", pads: { rim: DROP, snare: ".... .... .... ..o. | .... .... .... X..." } },
+      { name: "Hats", pads: { "hat-closed": "x.o. x.o. x.o. x...", "hat-open": ".... .... .... ..x." } },
+      {
+        name: "Bass",
+        sound: "sub",
+        notes: "A1 - . A1 . . C2 - E2 - . . C2 - B1 - | D2 - . D2 . . F2 - A2 - . . F2 - E2 -",
+      },
+      { name: "Chords", sound: "epiano", notes: `${pickupSkank(AM)} | ${skank(DM)}` },
+    ],
+    effects: {
+      pads: { rim: { delay: 0.5, reverb: 0.35 }, snare: { delay: 0.65, reverb: 0.45 }, "hat-open": { delay: 0.3 } },
+      instruments: { epiano: { delay: 0.45, reverb: 0.3 } },
+    },
+  },
+  {
+    genre: "Dub",
+    variant: 3,
+    style: "Steppers",
+    bpm: 72,
+    bars: 2,
+    key: A_MINOR,
+    swing: DUB_SWING,
+    layers: [
+      { name: "Kick", pads: { kick: FOUR } },
+      { name: "Snare/Clap", pads: { snare: `${DROP} | .... .... X... x.xX` } },
+      { name: "Hats", pads: { "hat-closed": "x... x... x... x...", "hat-open": "..x. ..x. ..x. ..x." } },
+      { name: "Percussion", pads: { "conga-high": ".... ..x. .... ..x.", "conga-low": "..o. .... ..o. ...." } },
+      {
+        name: "Bass",
+        sound: "sub",
+        notes: "A1 - - . A1 - - . C2 - - . B1 - - . | D2 - - . D2 - - . F2 - - . E2 - - .",
+      },
+      { name: "Chords", sound: "epiano", notes: `${skank(AM)} | ${skank(EM)}` },
+    ],
+    effects: {
+      pads: { snare: { delay: 0.55, reverb: 0.45 }, "hat-open": { delay: 0.35 }, "conga-high": { delay: 0.3, reverb: 0.25 } },
+      instruments: { epiano: { delay: 0.5, reverb: 0.35 } },
+    },
+  },
+];
+
 /** Every built-in beat, by genre, in the order the Beats block shows them. */
-export const BEATS: Beat[] = [...HOUSE, ...TECHNO, ...HIP_HOP, ...TRAP, ...ELECTRO, ...BREAKBEAT, ...REGGAE];
+export const BEATS: Beat[] = [...HOUSE, ...TECHNO, ...HIP_HOP, ...TRAP, ...ELECTRO, ...BREAKBEAT, ...REGGAE, ...DUB];

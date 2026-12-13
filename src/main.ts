@@ -2,8 +2,9 @@ import "./style.css";
 import { AudioEngine, type Mixer, type PlayingNote } from "./audio/engine";
 import { clampOffset, heardTime } from "./audio/latency";
 import { Scheduler } from "./audio/scheduler";
+import { delayTailSeconds, REVERB_SECONDS } from "./audio/effects";
 import { encodeWav, foldTail } from "./audio/wav";
-import { beatLoop } from "./beats";
+import { type BeatEffects, beatLoop, currentSends, withSends } from "./beats";
 import { cleanName, findBeat, loadMyBeats, saveMyBeats, withBeat, withoutBeat } from "./myBeats";
 import { actionForKey, type Action, type Mode } from "./input/keyboard";
 import { cOf, OCTAVES, PATCHES, type Patch, SYNTH_SOUNDS, type SynthSound } from "./instruments";
@@ -19,8 +20,8 @@ import type { Param } from "./ui/sound";
 import { View } from "./ui/view";
 
 const SAVE_DELAY_MS = 400;
-/** Seconds rendered past the loop's end for an export, for sounds that ring on. */
-const EXPORT_TAIL = 3;
+/** Seconds rendered past the loop's end for an export, for sounds that ring on (plus the delay's echoes, which follow the tempo). */
+const EXPORT_TAIL = 3 + REVERB_SECONDS;
 
 const looper = new Looper();
 const session = loadSession();
@@ -112,7 +113,7 @@ const view = new View(
       transpose,
     },
     beats: {
-      pick: (beat) => loadBeat(beatLoop(beat), beat.key),
+      pick: (beat) => loadBeat(beatLoop(beat), beat.key, beat.effects),
       pickMine: (beat) => loadBeat(beat.loop, beat.key),
       save: saveBeat,
       remove: deleteBeat,
@@ -197,7 +198,7 @@ async function exportWav(): Promise<void> {
   const name = `keyjam-${looper.bpm}bpm-${looper.bars}bar${looper.bars > 1 ? "s" : ""}.wav`;
   view.setExporting(true, looper);
   try {
-    const rendered = await audio.render(seconds + EXPORT_TAIL, (mixer) => {
+    const rendered = await audio.render(seconds + EXPORT_TAIL + delayTailSeconds(looper.bpm), looper.bpm, (mixer) => {
       for (const event of looper.loopEvents()) playEvent(mixer, event, (event.beat * 60) / looper.bpm);
     });
     const frames = Math.round(seconds * rendered.sampleRate);
@@ -221,6 +222,7 @@ async function loadKitSamples(): Promise<void> {
 
 function frame(): void {
   if (engine) {
+    engine.setTempo(looper.bpm);
     view.render(looper, engine.ctx.currentTime);
     view.renderAudio(engine.latency, offsetMs);
   }
@@ -380,15 +382,26 @@ function edit<T>(change: () => T): T {
 }
 
 /**
- * Picks a beat, built-in or the player's own: it replaces the loop and sets the
- * piano's key. A playing loop switches in time; a stopped one starts at once. Ctrl+Z goes back.
+ * Picks a beat, built-in or the player's own: it replaces the loop, sets the
+ * piano's key and any effects the beat needs. A playing loop switches in time;
+ * a stopped one starts at once. Ctrl+Z goes back, effects included.
  */
-function loadBeat(loop: SavedLoop, key: MusicalKey): void {
+function loadBeat(loop: SavedLoop, key: MusicalKey, effects?: BeatEffects): void {
   if (!engine || !scheduler || looper.recording) return;
   void engine.ctx.resume();
-  looper.replaceLoop(loop, engine.ctx.currentTime, musicalKey);
+  const before = effects && currentSends(kit, instruments, effects);
+  looper.replaceLoop(loop, engine.ctx.currentTime, musicalKey, before && (() => setSends(before)));
   setKey(key);
+  if (effects) setSends(effects);
   edit(() => {});
+}
+
+/** Sets Reverb and Delay on pads and instruments, as a beat asks. */
+function setSends(effects: BeatEffects): void {
+  ({ kit, instruments } = withSends(kit, instruments, effects));
+  view.showKit(kit, selectedPad);
+  view.showInstrument(synthSound, instruments[synthSound]);
+  scheduleSave();
 }
 
 /** Saves the loop as it is now, with the piano's key, as one of the player's own beats. */

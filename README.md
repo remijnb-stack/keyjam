@@ -65,6 +65,9 @@ play, to shape it:
 - **Attack**: how fast a note comes in, from a hard 2 ms to a slow 2 s swell.
 - **Release**: how long a note rings on after you let go.
 - **Volume**.
+- **Drive**: saturation, from a little warmth to a gritty, distorted sound.
+- **Reverb**: how much of the instrument goes into the room.
+- **Delay**: how much of the instrument echoes, on the beat.
 
 Double-click a slider to reset it; **Reset** puts the instrument back to how
 it was made. As with the pads, the settings belong to the instrument, so
@@ -108,8 +111,15 @@ The **Sound** block in the side bar then shows that pad:
   cymbals were sampled at 5 × 5 knob positions on the real machine, so they
   show as a grid (for a kick: tone down, decay across). Click one to hear it.
 - **Pitch** (±12 semitones; lower is also longer, like a sampler), **Tone**
-  (from dull to as recorded), **Length** (fade the sound out sooner) and
-  **Volume**. Double-click a slider to reset it.
+  (from dull to as recorded), **Length** (fade the sound out sooner),
+  **Volume**, **Drive** (saturation), **Reverb** (how much goes into the
+  room) and **Delay** (how much echoes). Double-click a slider to reset it.
+
+Every pad and instrument sends to the same reverb, so everything sounds like
+it's played in one room, and to the same delay. The delay echoes a dotted
+eighth note later (¾ of a beat), so the echoes bounce across the beat and
+follow the tempo; each echo is a little quieter and duller than the last.
+The effects are in WAV exports too.
 
 Settings belong to the pad, so they also change what's already recorded on
 it. **Reset kit** puts every pad back to its default sound. Close the block
@@ -136,15 +146,21 @@ before you fill a layer by hand).
 ## Beats
 
 Press `B` (or **Beats**) for ready-made beats to start from: House, Techno,
-Hip-hop, Trap, Electro, Breakbeat and Reggae, three of each. 1 is basic,
-2 is how the genre usually sounds, 3 is fuller; Reggae has the three
-classic drum styles, One drop, Rockers and Steppers. Hover a button to see
-its name.
+Hip-hop, Trap, Electro, Breakbeat, Reggae and Dub, three of each. 1 is
+basic, 2 is how the genre usually sounds, 3 is fuller; Reggae and Dub have
+the three classic drum styles, One drop, Rockers and Steppers. Hover a
+button to see its name.
+
+Dub is reggae in an echo chamber: slow (72 BPM), with a deep sub bass and
+sparse skanks, and the rimshot, snare and skank drifting off into the delay
+and the reverb. Picking a Dub beat turns up **Delay** and **Reverb** on the
+pads and instrument it uses (nothing else about your sounds changes), and
+`Ctrl+Z` turns them back.
 
 Picking a beat replaces your loop: its layers, tempo, loop length,
 metronome, and the piano's root and scale. If the loop is playing it
 switches at once and stays in time; if it's stopped, the beat starts
-playing. `Ctrl+Z` brings back the loop you had. You can't pick a beat while
+playing. `Ctrl+Z` brings back the loop you had (and, for Dub, the effects). You can't pick a beat while
 recording.
 
 Each part of a beat is its own layer: Kick, Snare/Clap, Hats, Percussion,
@@ -242,7 +258,8 @@ Vite + TypeScript, no framework. Sound runs on the Web Audio API.
   default kit, `src/library.ts` the samples, `src/sound.ts` a pad's sound settings.
 - `src/instruments.ts` has the notes and the synth instruments, `src/synthSettings.ts` how
   the player shaped them; `src/audio/synth.ts` plays
-  a synth note, `src/audio/liveTiming.ts` keeps live playing evenly timed.
+  a synth note, `src/audio/effects.ts` makes the drive curve, the reverb's room and the delay's timing,
+  `src/audio/liveTiming.ts` keeps live playing evenly timed.
 - `src/beats.ts` holds the built-in beats, written as readable step patterns, and turns
   one into a loop.
 - `src/myBeats.ts` keeps the player's own beats in the browser.

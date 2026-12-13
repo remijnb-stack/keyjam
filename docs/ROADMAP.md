@@ -199,7 +199,10 @@ this order.
 - [ ] Re-record a layer to replace it
 - [ ] Save to a file and share
 - [ ] A *Swing* knob for everything you play and record
-- [ ] An echo / delay effect, and then Dub beats (they don't sound right without it)
+- [x] Drive and reverb on every pad and instrument
+- [x] An echo / delay effect
+- [x] Dub beats: One drop, Rockers and Steppers at 72 BPM, which set Delay
+      and Reverb on the pads and instrument they use (undo puts them back)
 
 - [ ] Switch between drum kits
 - [ ] Drop in your own samples
