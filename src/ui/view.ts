@@ -4,12 +4,13 @@
 // play controls, beat display and pads fill the screen, and the rest is below.
 
 import { HIGH_LATENCY, MAX_OFFSET_MS, MIN_OFFSET_MS } from "../audio/latency";
-import type { SynthSound } from "../instruments";
+import type { InstrumentId } from "../instruments";
 import type { Action, Mode } from "../input/keyboard";
 import type { Kit, Pad } from "../kit";
 import { SAMPLE_BY_ID, variantLabel } from "../library";
 import { LOOP_BAR_OPTIONS, type LoopBars, type Looper, BEATS_PER_BAR, isEmpty, MAX_BPM, MIN_BPM } from "../looper/looper";
-import type { SynthSettings } from "../synthSettings";
+import { instrumentRoles, type Instruments, type SynthSettings } from "../synthSettings";
+import { SYNTH_SOUNDS } from "../synthSounds";
 import type { MyBeat } from "../myBeats";
 import { type BeatsHandlers, BeatsPanel } from "./beats";
 import { button, h, keysOrTouch, setText } from "./dom";
@@ -401,8 +402,18 @@ export class View {
   }
 
   /** Shows the instrument the piano plays, and its settings, in the Sound block for piano mode. */
-  showInstrument(sound: SynthSound, settings: SynthSettings): void {
-    this.instrumentPanel.update(sound, settings);
+  showInstrument(instrument: InstrumentId, settings: SynthSettings): void {
+    this.instrumentPanel.update(instrument, settings);
+  }
+
+  /** Names and colors every instrument after the sound it plays: in the menu, the grid and the layer cards. */
+  showInstruments(instruments: Instruments): void {
+    const names = Object.fromEntries(Object.entries(instruments).map(([id, s]) => [id, SYNTH_SOUNDS[s.sound].name]));
+    this.piano.showNames(names as Record<InstrumentId, string>);
+    const roles = instrumentRoles(instruments);
+    this.editor.setRoles(roles);
+    this.panel.roles = roles;
+    this.onLayersChanged();
   }
 
   /** Lights up a pad now, or after `delayMs` (for sounds the loop plays). */

@@ -6,7 +6,7 @@
 // shape when the tempo changes. A layer holds drum hits and synth notes;
 // a note also has a length, from pressing its key to letting go.
 
-import type { SynthSound } from "../instruments";
+import type { InstrumentId } from "../instruments";
 import type { MusicalKey } from "../settings";
 
 export const BEATS_PER_BAR = 4;
@@ -39,7 +39,8 @@ export interface Hit {
 }
 
 export interface Note {
-  sound: SynthSound;
+  /** The instrument that plays it (keys 1–0 in piano mode), so it follows the sound the player picks for it. */
+  sound: InstrumentId;
   /** MIDI note number (60 is middle C). */
   note: number;
   /** Where it starts inside the loop, 0 <= beat < loop length in beats. */
@@ -66,12 +67,12 @@ export interface Layer extends Recording {
 
 export type LoopEvent =
   | { kind: "pad"; pad: string; beat: number; velocity: number }
-  | { kind: "note"; sound: SynthSound; note: number; beat: number; length: number; velocity: number }
+  | { kind: "note"; sound: InstrumentId; note: number; beat: number; length: number; velocity: number }
   | { kind: "click"; accent: boolean; beat: number };
 
 /** A key held down while recording: becomes a note when it's let go. */
 interface HeldNote {
-  sound: SynthSound;
+  sound: InstrumentId;
   note: number;
   /** Beat it was pressed at, counted from the first downbeat (not wrapped into the loop). */
   from: number;
@@ -94,7 +95,7 @@ export interface SavedLoop {
     muted: boolean;
     soloed: boolean;
     hits: { pad: string; beat: number; velocity: number }[];
-    notes: { sound: SynthSound; note: number; beat: number; length: number; velocity: number }[];
+    notes: { sound: InstrumentId; note: number; beat: number; length: number; velocity: number }[];
   }[];
 }
 
@@ -289,7 +290,7 @@ export class Looper {
    * A synth key was pressed at `time` (audio clock). While recording, it
    * becomes a note when `noteOff` is called with the same `key`.
    */
-  noteOn(key: string, sound: SynthSound, note: number, time: number, velocity = 1): void {
+  noteOn(key: string, sound: InstrumentId, note: number, time: number, velocity = 1): void {
     if (this.take === null || this.startTime === null) return;
     const from = this.beatAt(time);
     if (from < -EARLY_TOLERANCE) return; // played during the count-in
@@ -393,7 +394,7 @@ export class Looper {
    * and instrument already cover the cell. Lengthening it in the same drag
    * (setNoteLength) is the same undo step.
    */
-  placeNote(id: number, sound: SynthSound, note: number, step: number, steps: number): number | null {
+  placeNote(id: number, sound: InstrumentId, note: number, step: number, steps: number): number | null {
     const layer = this.layer(id);
     if (!layer || this.findNote(layer, sound, note, step)) return null;
     this.remember(`note-length:${id}:${sound}:${note}:${step}`);
@@ -403,7 +404,7 @@ export class Looper {
   }
 
   /** Clicking a note: removes the note of `sound` on that row covering `step`. */
-  removeNote(id: number, sound: SynthSound, note: number, step: number): void {
+  removeNote(id: number, sound: InstrumentId, note: number, step: number): void {
     const { layer, found } = this.noteIn(id, sound, note, step);
     if (!layer || !found) return;
     this.remember();
@@ -415,7 +416,7 @@ export class Looper {
    * at least one step, up to the loop end and the next note on its row. Returns
    * its new length in steps. One drag is one undo step.
    */
-  setNoteLength(id: number, sound: SynthSound, note: number, step: number, steps: number): number | null {
+  setNoteLength(id: number, sound: InstrumentId, note: number, step: number, steps: number): number | null {
     const { layer, found } = this.noteIn(id, sound, note, step);
     if (!layer || !found) return null;
     const { start } = noteSteps(found, this.loopSteps);
@@ -424,7 +425,7 @@ export class Looper {
   }
 
   /** Changes the volume of the note covering `step`. One drag is one undo step. */
-  changeNoteVelocity(id: number, sound: SynthSound, note: number, step: number, delta: number): void {
+  changeNoteVelocity(id: number, sound: InstrumentId, note: number, step: number, delta: number): void {
     const { found } = this.noteIn(id, sound, note, step);
     if (!found) return;
     this.remember(`note-velocity:${id}:${sound}:${note}:${noteSteps(found, this.loopSteps).start}`);
@@ -630,13 +631,13 @@ export class Looper {
   }
 
   /** A layer, and its note of `sound` on row `note` covering grid `step`, if any. */
-  private noteIn(id: number, sound: SynthSound, note: number, step: number): { layer?: Layer; found?: Note } {
+  private noteIn(id: number, sound: InstrumentId, note: number, step: number): { layer?: Layer; found?: Note } {
     const layer = this.layer(id);
     return { layer, found: layer && this.findNote(layer, sound, note, step) };
   }
 
   /** The note of `sound` on row `note` that covers grid `step`, if any. */
-  private findNote(layer: Layer, sound: SynthSound, note: number, step: number): Note | undefined {
+  private findNote(layer: Layer, sound: InstrumentId, note: number, step: number): Note | undefined {
     return layer.notes.find(
       (n) => n.sound === sound && n.note === note && covers(noteSteps(n, this.loopSteps), step, this.loopSteps),
     );

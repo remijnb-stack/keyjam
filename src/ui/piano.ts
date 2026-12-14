@@ -1,12 +1,12 @@
 // The piano in piano mode: keys to play with the mouse or fingers (several
-// at once, and sliding from key to key), the octave and the synth sound.
+// at once, and sliding from key to key), the octave and the instrument.
 // On a computer it is one row from C to the E an octave up, with the key
 // letters to play it; on a phone two rows of one octave, the low one below.
 // Keys in the chosen scale are bright, its root has its own color, and the
 // other keys are dimmed but still play.
 
-import { cOf, isBlack, noteName, OCTAVES, soundRole, SYNTH_SOUNDS, type SynthSound } from "../instruments";
-import { PIANO_KEYS, SOUND_KEYS } from "../input/keyboard";
+import { cOf, INSTRUMENT_IDS, type InstrumentId, isBlack, noteName, type SoundRole } from "../instruments";
+import { INSTRUMENT_KEYS, PIANO_KEYS } from "../input/keyboard";
 import { placeInKey, ROOTS, SCALES, type ScaleId } from "../scales";
 import type { MusicalKey } from "../settings";
 import { button, h, setText } from "./dom";
@@ -16,7 +16,7 @@ export interface PianoHandlers {
   press(id: string, offset: number, at: number): void;
   release(id: string, at: number): void;
   octave(delta: number): void;
-  sound(sound: SynthSound): void;
+  instrument(instrument: InstrumentId): void;
   key(key: MusicalKey): void;
   /** Moves every note in the loop, and the root, `semitones` up or down. */
   transpose(semitones: number): void;
@@ -31,13 +31,22 @@ const PHONE_ROWS: [number, number][] = [
 
 const LABEL_BY_OFFSET = new Map(PIANO_KEYS.map((k) => [k.offset, k.label]));
 
+/** What the piano plays: the instrument, the octave of its lowest C and how far that can move, and its color. */
+export interface PianoInstrument {
+  instrument: InstrumentId;
+  octave: number;
+  octaves: { min: number; max: number };
+  role: SoundRole;
+}
+
 export class Piano {
   readonly el: HTMLElement;
   private readonly keyArea: HTMLElement;
   private readonly range: HTMLElement;
   private readonly octaveDown: HTMLButtonElement;
   private readonly octaveUp: HTMLButtonElement;
-  private readonly soundSelect: HTMLSelectElement;
+  private readonly instrumentSelect: HTMLSelectElement;
+  private readonly options = new Map<InstrumentId, HTMLOptionElement>();
   /** Key elements by semitone above the lowest C; the top C shows twice on a phone. */
   private keys = new Map<number, HTMLElement[]>();
   private rows = DESKTOP_ROWS;
@@ -46,9 +55,8 @@ export class Piano {
   /** How many hands hold each key (by offset), and how many loop notes light each note. */
   private readonly down = new Map<number, number>();
   private readonly lit = new Map<number, number>();
-  private lowest = cOf(OCTAVES.lead.start);
-  private sound: SynthSound = "lead";
-  private octave = OCTAVES.lead.start;
+  private playing: PianoInstrument = { instrument: "lead", octave: 4, octaves: { min: 3, max: 6 }, role: "lead" };
+  private lowest = cOf(4);
   private readonly rootSelect: HTMLSelectElement;
   private readonly scaleSelect: HTMLSelectElement;
   private readonly transposeDown: HTMLButtonElement;
@@ -59,24 +67,22 @@ export class Piano {
     this.range = h("span", { class: "piano-range" });
     this.octaveDown = button("◀", "Octave down (Z)", () => handlers.octave(-1), "small");
     this.octaveUp = button("▶", "Octave up (X)", () => handlers.octave(1), "small");
-    // Keyboard players see the number key that picks each instrument; a menu can't hide it with the style sheet.
-    const touchOnly = matchMedia("(hover: none) and (pointer: coarse)").matches;
-    const keyFor = new Map(SOUND_KEYS.map((k) => [k.sound, k.label]));
-    const sounds = SYNTH_SOUNDS.map(({ id, name }) => {
-      const key = keyFor.get(id);
-      return h("option", { value: id }, key && !touchOnly ? `${key} · ${name}` : name);
-    });
-    this.soundSelect = h("select", { class: "sound-pick", "aria-label": "Instrument", title: "Instrument (keys 1–9, 0)" }, ...sounds);
+    for (const id of INSTRUMENT_IDS) this.options.set(id, h("option", { value: id }));
+    this.instrumentSelect = h(
+      "select",
+      { class: "sound-pick", "aria-label": "Instrument", title: "Instrument (keys 1–9, 0)" },
+      ...this.options.values(),
+    );
     const roots = ROOTS.map((name, i) => h("option", { value: String(i) }, name));
     this.rootSelect = h("select", { "aria-label": "Root note", title: "Root note" }, ...roots);
     const scales = SCALES.map((scale) => h("option", { value: scale.id }, scale.name));
     this.scaleSelect = h("select", { "aria-label": "Scale", title: "Scale" }, ...scales);
     this.transposeDown = button("▼", "Transpose the loop down a semitone (←, Shift+← for an octave)", () => handlers.transpose(-1), "small");
     this.transposeUp = button("▲", "Transpose the loop up a semitone (→, Shift+→ for an octave)", () => handlers.transpose(1), "small");
-    this.soundSelect.tabIndex = -1;
-    this.soundSelect.addEventListener("change", () => {
-      handlers.sound(this.soundSelect.value as SynthSound);
-      this.soundSelect.blur();
+    this.instrumentSelect.tabIndex = -1;
+    this.instrumentSelect.addEventListener("change", () => {
+      handlers.instrument(this.instrumentSelect.value as InstrumentId);
+      this.instrumentSelect.blur();
     });
     for (const select of [this.rootSelect, this.scaleSelect]) {
       // Keep keyboard focus off the menus, so Space and the arrows keep their looper meaning.
@@ -94,7 +100,7 @@ export class Piano {
         "div",
         { class: "piano-bar" },
         h("div", { class: "group" }, this.octaveDown, this.range, this.octaveUp),
-        this.soundSelect,
+        this.instrumentSelect,
         h("div", { class: "group scale-pick" }, this.transposeDown, this.rootSelect, this.transposeUp, this.scaleSelect),
       ),
       this.keyArea,
@@ -117,17 +123,27 @@ export class Piano {
     this.build();
   }
 
-  /** Shows the synth sound and the octave of the lowest C. */
-  show(sound: SynthSound, octave: number): void {
-    this.sound = sound;
-    this.octave = octave;
+  /** Names each instrument in the menu after the sound it plays. */
+  showNames(names: Record<InstrumentId, string>): void {
+    // Keyboard players see the number key that picks each instrument; a menu can't hide it with the style sheet.
+    const touchOnly = matchMedia("(hover: none) and (pointer: coarse)").matches;
+    for (const { label, instrument } of INSTRUMENT_KEYS) {
+      const option = this.options.get(instrument);
+      if (option) setText(option, touchOnly ? names[instrument] : `${label} · ${names[instrument]}`);
+    }
+  }
+
+  /** Shows the instrument the piano plays and the octave of the lowest C. */
+  show(playing: PianoInstrument): void {
+    this.playing = playing;
+    const { instrument, octave, octaves, role } = playing;
     this.lowest = cOf(octave);
-    this.soundSelect.value = sound;
-    this.el.dataset.role = soundRole(sound);
+    this.instrumentSelect.value = instrument;
+    this.el.dataset.role = role;
     const top = this.rows.reduce((max, [, last]) => Math.max(max, last), 0);
     setText(this.range, `${noteName(this.lowest)}–${noteName(this.lowest + top)}`);
-    this.octaveDown.disabled = octave <= OCTAVES[sound].min;
-    this.octaveUp.disabled = octave >= OCTAVES[sound].max;
+    this.octaveDown.disabled = octave <= octaves.min;
+    this.octaveUp.disabled = octave >= octaves.max;
     for (const [offset, els] of this.keys) {
       const name = this.lowest + offset;
       for (const el of els) {
@@ -199,7 +215,7 @@ export class Piano {
       return row;
     });
     this.keyArea.replaceChildren(...rows);
-    this.show(this.sound, this.octave);
+    this.show(this.playing);
   }
 
   private paint(): void {

@@ -148,7 +148,31 @@ each merged when its checks pass.
       moves. A step that would push a note past MIDI 0–127 is refused and its
       button greyed out
 
+**Sounds for the instruments (v2i)**
+- [x] The number keys are ten instruments, like the 16 pads: each plays a
+      sound the player picks, and starts on the one it's named after
+- [x] The *Sound* block in piano mode picks it, grouped as Bass, Lead,
+      Chords, Guitar and Mallets; a click picks the sound and plays the
+      scale's root on it. On a phone too
+- [x] Ten new sounds: Clean, Muted and Overdrive guitar, 808 bass, Reese
+      bass, Supersaw, Melodica, Brass, Marimba and Kalimba. Made in the
+      browser: a plucked string (Karplus–Strong), distortion, noise for
+      breath and mallets, and a pitch drop
+- [x] An instrument is named and colored after its sound: in the menu, the
+      grid and the layer cards
+- [x] Another sound keeps Tone and Volume, takes Attack and Release from the
+      new sound, and moves the octave only if the new sound doesn't go there.
+      *Reset* puts the instrument back to its own sound, as made
+- [x] As with the pads: remembered in the browser, recorded notes and beats
+      follow it, not in *Save as beat*, not undone by `Ctrl+Z`
+
+**More of each sound (v2j)**
+- [ ] Two variants of each of the first ten sounds, such as Round and Wobble
+      bass, or Bright and Tremolo E-piano
+
 **Later**
+- [ ] More sounds: FM bass, Chiptune, Flute, Rave stab, Dub chord, Choir,
+      Vibraphone, Steel drum, Harp, Clavinet
 - [ ] Triplets and swing
 - [ ] A 1/32 grid
 - [ ] Move notes to another beat or pitch

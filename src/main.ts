@@ -7,13 +7,14 @@ import { encodeWav, foldTail } from "./audio/wav";
 import { type BeatEffects, beatLoop, currentSends, withSends } from "./beats";
 import { cleanName, findBeat, loadMyBeats, saveMyBeats, withBeat, withoutBeat } from "./myBeats";
 import { actionForKey, type Action, type Mode } from "./input/keyboard";
-import { cOf, OCTAVES, PATCHES, type Patch, SYNTH_SOUNDS, type SynthSound } from "./instruments";
+import { cOf, INSTRUMENT_IDS, type InstrumentId, type Patch } from "./instruments";
 import { copyKit, DEFAULT_KIT, type Kit, PAD_BY_CODE, PAD_BY_ID, PAD_ROWS, PADS } from "./kit";
 import { isEmpty, type LoopEvent, Looper, type SavedLoop, STEPS_PER_BEAT } from "./looper/looper";
 import { loadKey, loadOffset, type MusicalKey, saveKey, saveOffset } from "./settings";
 import { cleanSettings } from "./sound";
 import { loadSession, saveSession } from "./storage";
-import { cleanSynthSettings, defaultSynthSettings, shapePatch, type SynthSettings } from "./synthSettings";
+import { cleanSynthSettings, DEFAULT_INSTRUMENTS, instrumentPatch, type SynthSettings, withSound } from "./synthSettings";
+import { fitOctave, SYNTH_SOUNDS, type SynthSoundId } from "./synthSounds";
 import { download } from "./ui/dom";
 import type { SynthParam } from "./ui/instrument";
 import type { Param } from "./ui/sound";
@@ -22,11 +23,13 @@ import { View } from "./ui/view";
 const SAVE_DELAY_MS = 400;
 /** Seconds rendered past the loop's end for an export, for sounds that ring on (plus the delay's echoes, which follow the tempo). */
 const EXPORT_TAIL = 3 + REVERB_SECONDS;
+/** How long the note lasts that plays when the player picks a sound. */
+const PICK_NOTE_SECONDS = 0.6;
 
 const looper = new Looper();
 const session = loadSession();
 let kit: Kit = session.kit;
-/** How the player shaped each instrument; notes already recorded follow it too. */
+/** The sound each instrument plays and how the player shaped it; notes already recorded follow it too. */
 let instruments = session.instruments;
 if (session.loop) looper.importLoop(session.loop);
 
@@ -38,9 +41,11 @@ let offsetMs = loadOffset();
 let selectedPad: string | null = null;
 /** Drums or piano: what the keys and the play area play. */
 let mode: Mode = "drums";
-/** The sound the piano plays, and the octave of its lowest C for each sound. */
-let synthSound: SynthSound = "lead";
-const octaves = Object.fromEntries(SYNTH_SOUNDS.map(({ id }) => [id, OCTAVES[id].start])) as Record<SynthSound, number>;
+/** The instrument the piano plays, and the octave of its lowest C for each instrument. */
+let instrument: InstrumentId = "lead";
+const octaves = Object.fromEntries(
+  INSTRUMENT_IDS.map((id) => [id, SYNTH_SOUNDS[instruments[id].sound].octaves.start]),
+) as Record<InstrumentId, number>;
 /** The piano's root note and scale, remembered in this browser. */
 let musicalKey = loadKey();
 /** The player's own beats, kept in this browser. */
@@ -97,15 +102,16 @@ const view = new View(
       close: deselect,
     },
     instrument: {
-      set: (sound, param: SynthParam, value) => changeInstrument(sound, { ...instruments[sound], [param]: value }),
-      reset: (sound) => changeInstrument(sound, defaultSynthSettings(sound)),
+      choose: chooseSound,
+      set: (id, param: SynthParam, value) => changeInstrument(id, { ...instruments[id], [param]: value }),
+      reset: (id) => changeInstrument(id, { ...DEFAULT_INSTRUMENTS[id] }),
     },
     mode: setMode,
     piano: {
       press: noteOn,
       release: noteOff,
       octave: changeOctave,
-      sound: setSound,
+      instrument: setInstrument,
       key: (key) => {
         looper.endEdit(); // a new transpose after picking a key is its own undo step
         setKey(key);
@@ -126,6 +132,7 @@ view.piano.showTranspose(looper.canTranspose(-1), looper.canTranspose(1));
 view.showMyBeats(myBeats);
 view.showKit(kit, selectedPad);
 view.setMode(mode);
+view.showInstruments(instruments);
 showPiano();
 view.piano.showKey(musicalKey);
 showPianoInGrid();
@@ -164,7 +171,7 @@ function boot(): void {
         playEvent(audio, event, time);
         const delayMs = (time - audio.ctx.currentTime) * 1000;
         if (event.kind === "pad") view.flash(event.pad, delayMs);
-        if (event.kind === "note" && event.sound === synthSound) {
+        if (event.kind === "note" && event.sound === instrument) {
           view.flashNote(event.note, delayMs, ((event.length * 60) / looper.bpm) * 1000);
         }
       },
@@ -269,38 +276,58 @@ function setMode(next: Mode): void {
 }
 
 function showPiano(): void {
-  view.piano.show(synthSound, octaves[synthSound]);
-  view.showInstrument(synthSound, instruments[synthSound]);
+  const { octaves: range, role } = SYNTH_SOUNDS[instruments[instrument].sound];
+  view.piano.show({ instrument, octave: octaves[instrument], octaves: range, role });
+  view.showInstrument(instrument, instruments[instrument]);
   showPianoInGrid();
 }
 
 /** The grid's piano rows follow the piano: its instrument, octave and key. */
 function showPianoInGrid(): void {
-  view.showPianoInEditor({ sound: synthSound, lowest: cOf(octaves[synthSound]), key: musicalKey });
+  view.showPianoInEditor({ instrument, lowest: cOf(octaves[instrument]), key: musicalKey });
 }
 
 /** Plays a note drawn in the grid once, at full volume, `steps` 1/16 notes long. */
-function previewNote(sound: SynthSound, note: number, steps: number): void {
+function previewNote(id: InstrumentId, note: number, steps: number): void {
   if (!engine) return;
   const seconds = (steps / STEPS_PER_BEAT) * (60 / looper.bpm);
-  engine.playNote(patchFor(sound), note, engine.ctx.currentTime, seconds, 1);
+  engine.playNote(patchFor(id), note, engine.ctx.currentTime, seconds, 1);
 }
 
-/** An instrument as the player shaped it. */
-function patchFor(sound: SynthSound): Patch {
-  return shapePatch(PATCHES[sound], instruments[sound]);
+/** An instrument's sound, as the player set it up. */
+function patchFor(id: InstrumentId): Patch {
+  return instrumentPatch(instruments[id]);
 }
 
-/** Changes how an instrument sounds, from the next note it plays (recorded ones too). */
-function changeInstrument(sound: SynthSound, settings: SynthSettings): void {
-  instruments = { ...instruments, [sound]: cleanSynthSettings(sound, settings) };
-  if (sound === synthSound) view.showInstrument(sound, instruments[sound]);
+/**
+ * Changes how an instrument sounds, from the next note it plays (recorded
+ * ones too). With another sound, the instrument's octave moves only if the
+ * new sound doesn't go there.
+ */
+function changeInstrument(id: InstrumentId, settings: SynthSettings): void {
+  const next = cleanSynthSettings(id, settings);
+  const newSound = next.sound !== instruments[id].sound;
+  instruments = { ...instruments, [id]: next };
+  if (newSound) {
+    octaves[id] = fitOctave(octaves[id], next.sound);
+    view.showInstruments(instruments);
+  }
+  if (id === instrument && newSound) showPiano();
+  else if (id === instrument) view.showInstrument(id, next);
   scheduleSave();
 }
 
+/** Picks the sound an instrument plays, and plays the scale's root on it to hear it. */
+function chooseSound(id: InstrumentId, sound: SynthSoundId): void {
+  changeInstrument(id, withSound(instruments[id], sound));
+  if (!engine) return;
+  void engine.ctx.resume();
+  engine.playNote(patchFor(id), cOf(octaves[id]) + musicalKey.root, engine.ctx.currentTime, PICK_NOTE_SECONDS, 1);
+}
+
 /** Picks the instrument the piano plays. Held notes keep their own sound until let go. */
-function setSound(sound: SynthSound): void {
-  synthSound = sound;
+function setInstrument(id: InstrumentId): void {
+  instrument = id;
   showPiano();
 }
 
@@ -322,8 +349,8 @@ function transpose(semitones: number): void {
 }
 
 function changeOctave(delta: number): void {
-  const { min, max } = OCTAVES[synthSound];
-  octaves[synthSound] = Math.min(max, Math.max(min, octaves[synthSound] + delta));
+  const { min, max } = SYNTH_SOUNDS[instruments[instrument].sound].octaves;
+  octaves[instrument] = Math.min(max, Math.max(min, octaves[instrument] + delta));
   showPiano();
 }
 
@@ -331,10 +358,10 @@ function changeOctave(delta: number): void {
 function noteOn(id: string, offset: number, pressedAt: number): void {
   if (!engine || held.has(id)) return;
   void engine.ctx.resume();
-  const note = cOf(octaves[synthSound]) + offset;
-  const playing = engine.startNote(patchFor(synthSound), note, { time: engine.liveTime(pressedAt), live: true });
+  const note = cOf(octaves[instrument]) + offset;
+  const playing = engine.startNote(patchFor(instrument), note, { time: engine.liveTime(pressedAt), live: true });
   held.set(id, { playing, offset });
-  looper.noteOn(id, synthSound, note, heardAt(pressedAt));
+  looper.noteOn(id, instrument, note, heardAt(pressedAt));
   view.piano.setDown(offset, true);
 }
 
@@ -400,7 +427,7 @@ function loadBeat(loop: SavedLoop, key: MusicalKey, effects?: BeatEffects): void
 function setSends(effects: BeatEffects): void {
   ({ kit, instruments } = withSends(kit, instruments, effects));
   view.showKit(kit, selectedPad);
-  view.showInstrument(synthSound, instruments[synthSound]);
+  view.showInstrument(instrument, instruments[instrument]);
   scheduleSave();
 }
 
@@ -441,7 +468,7 @@ function dispatch(action: Action, pressedAt?: number): void {
   // Switching what the keys play needs no sound, so it works while sounds load.
   if (action.type === "mode") return setMode(mode === "drums" ? "piano" : "drums");
   if (action.type === "octave") return changeOctave(action.delta);
-  if (action.type === "sound") return setSound(action.sound);
+  if (action.type === "instrument") return setInstrument(action.instrument);
   if (action.type === "beats") return view.showBeats(!view.beatsOpen);
   // Transposes back to back are one undo step; anything else in between starts a new one.
   if (action.type !== "transpose") looper.endEdit();

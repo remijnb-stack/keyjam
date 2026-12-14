@@ -98,10 +98,10 @@ describe("piano mode", () => {
   });
 
   it("picks the instrument with 1–9 and 0, instead of playing pads", () => {
-    expect(action(press("Digit1"), "piano")).toEqual({ type: "sound", sound: "bass" });
-    expect(action(press("Digit2"), "piano")).toEqual({ type: "sound", sound: "lead" });
-    expect(action(press("Digit9"), "piano")).toEqual({ type: "sound", sound: "sub" });
-    expect(action(press("Digit0"), "piano")).toEqual({ type: "sound", sound: "acid" });
+    expect(action(press("Digit1"), "piano")).toEqual({ type: "instrument", instrument: "bass" });
+    expect(action(press("Digit2"), "piano")).toEqual({ type: "instrument", instrument: "lead" });
+    expect(action(press("Digit9"), "piano")).toEqual({ type: "instrument", instrument: "sub" });
+    expect(action(press("Digit0"), "piano")).toEqual({ type: "instrument", instrument: "acid" });
     expect(action(press("Digit1", { repeat: true }), "piano")).toBeNull();
   });
 

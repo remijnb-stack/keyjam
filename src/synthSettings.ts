@@ -1,20 +1,24 @@
-// How the player has shaped each instrument in piano mode: Tone, Attack,
-// Release, Volume, Drive, Reverb and Delay. Pure, so the mapping from settings to a synth patch
-// can be tested. Like a pad's sound, the settings belong to the instrument,
-// so notes already recorded follow them.
+// How the player has set up each instrument in piano mode: the sound it
+// plays, and its Tone, Attack, Release, Volume, Drive, Reverb and Delay.
+// Pure, so the mapping from settings to a synth patch can be tested. Like a
+// pad's sound, the settings belong to the instrument, so notes already
+// recorded follow them.
 
-import { PATCHES, type Patch, SYNTH_SOUNDS, type SynthSound } from "./instruments";
+import { INSTRUMENT_IDS, type InstrumentId, type Patch, type SoundRole } from "./instruments";
+import { isSynthSound, madeSound, SYNTH_SOUNDS, type SynthSoundId } from "./synthSounds";
 
 export interface SynthSettings {
-  /** Brightness, 0..1. 0.5 is the instrument as made; each end moves its filter two octaves. */
+  /** The sound the instrument plays. */
+  sound: SynthSoundId;
+  /** Brightness, 0..1. 0.5 is the sound as made; each end moves its filter two octaves. */
   tone: number;
   /** Seconds to reach full volume. */
   attack: number;
   /** Seconds it rings on after the key is let go. */
   release: number;
-  /** 0..1; 0.8 is the instrument as made, so there is a little room to go louder. */
+  /** 0..1; 0.8 is the sound as made, so there is a little room to go louder. */
   volume: number;
-  /** Saturation, 0..1; 0 is the instrument as made. */
+  /** Saturation, 0..1, on top of the sound; 0 is the sound as made. */
   drive: number;
   /** How much goes to the shared reverb, 0..1. */
   reverb: number;
@@ -22,8 +26,8 @@ export interface SynthSettings {
   delay: number;
 }
 
-/** Every instrument's settings, by sound. */
-export type Instruments = Record<SynthSound, SynthSettings>;
+/** Every instrument's settings, by instrument. */
+export type Instruments = Record<InstrumentId, SynthSettings>;
 
 export const ATTACK_RANGE = { min: 0.002, max: 2 };
 export const RELEASE_RANGE = { min: 0.02, max: 4 };
@@ -33,25 +37,45 @@ const TONE_OCTAVES = 2;
 /** The filter stays inside what we can hear. */
 const CUTOFF = { min: 30, max: 20_000 };
 
-/** The instrument as it was made. */
-export function defaultSynthSettings(sound: SynthSound): SynthSettings {
-  const patch = PATCHES[sound];
-  return { tone: 0.5, attack: patch.attack, release: patch.release, volume: DESIGNED_VOLUME, drive: 0, reverb: 0, delay: 0 };
+/** A sound as it was made, without effects. */
+export function defaultSynthSettings(sound: SynthSoundId): SynthSettings {
+  const { patch } = SYNTH_SOUNDS[sound];
+  return { sound, tone: 0.5, attack: patch.attack, release: patch.release, volume: DESIGNED_VOLUME, drive: 0, reverb: 0, delay: 0 };
 }
 
-export const DEFAULT_INSTRUMENTS = Object.fromEntries(SYNTH_SOUNDS.map(({ id }) => [id, defaultSynthSettings(id)])) as Instruments;
+/** Every instrument playing the sound it's named after, as made. */
+export const DEFAULT_INSTRUMENTS = Object.fromEntries(
+  INSTRUMENT_IDS.map((id) => [id, defaultSynthSettings(madeSound(id))]),
+) as Instruments;
 
 export function copyInstruments(instruments: Instruments): Instruments {
   return Object.fromEntries(Object.entries(instruments).map(([id, s]) => [id, { ...s }])) as Instruments;
 }
 
+/**
+ * Switches an instrument to another sound. Tone, Volume and the effects
+ * stay, as they are relative to how a sound was made; Attack and Release are
+ * times, so they come from the new sound (a pad's slow swell would smear a
+ * marimba).
+ */
+export function withSound(settings: SynthSettings, sound: SynthSoundId): SynthSettings {
+  const made = defaultSynthSettings(sound);
+  return { ...settings, sound, attack: made.attack, release: made.release };
+}
+
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const valid = (value: number, fallback: number) => (Number.isFinite(value) ? value : fallback);
 
-/** Keeps settings within their ranges; anything that isn't a number falls back to the instrument as made. */
-export function cleanSynthSettings(sound: SynthSound, settings: SynthSettings): SynthSettings {
+/**
+ * Keeps settings within their ranges. A sound that doesn't exist becomes the
+ * one the instrument is named after; anything that isn't a number falls back
+ * to the sound as made.
+ */
+export function cleanSynthSettings(instrument: InstrumentId, settings: SynthSettings): SynthSettings {
+  const sound = isSynthSound(settings.sound) ? settings.sound : madeSound(instrument);
   const made = defaultSynthSettings(sound);
   return {
+    sound,
     tone: clamp(valid(settings.tone, made.tone), 0, 1),
     attack: clamp(valid(settings.attack, made.attack), ATTACK_RANGE.min, ATTACK_RANGE.max),
     release: clamp(valid(settings.release, made.release), RELEASE_RANGE.min, RELEASE_RANGE.max),
@@ -67,8 +91,8 @@ export function toneFactor(tone: number): number {
   return 2 ** (TONE_OCTAVES * (2 * tone - 1));
 }
 
-/** The instrument's patch with the player's settings applied. */
-export function shapePatch(patch: Patch, settings: SynthSettings): Patch {
+/** A patch with the player's settings applied. */
+export function shapePatch(patch: Patch, settings: Omit<SynthSettings, "sound">): Patch {
   const factor = toneFactor(settings.tone);
   const cutoff = (hz: number) => clamp(hz * factor, CUTOFF.min, CUTOFF.max);
   return {
@@ -82,6 +106,16 @@ export function shapePatch(patch: Patch, settings: SynthSettings): Patch {
     ...(settings.reverb > 0 && { reverb: settings.reverb }),
     ...(settings.delay > 0 && { delay: settings.delay }),
   };
+}
+
+/** What each instrument's sound is for, to color its notes. */
+export function instrumentRoles(instruments: Instruments): Record<InstrumentId, SoundRole> {
+  return Object.fromEntries(INSTRUMENT_IDS.map((id) => [id, SYNTH_SOUNDS[instruments[id].sound].role])) as Record<InstrumentId, SoundRole>;
+}
+
+/** An instrument's sound, as the player set it up. */
+export function instrumentPatch(settings: SynthSettings): Patch {
+  return shapePatch(SYNTH_SOUNDS[settings.sound].patch, settings);
 }
 
 /**

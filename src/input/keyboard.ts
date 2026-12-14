@@ -3,7 +3,7 @@
 // piano keyboard, as in GarageBand's Musical Typing, and the number keys
 // pick the instrument.
 
-import { SYNTH_SOUNDS, type SynthSound } from "../instruments";
+import { INSTRUMENT_IDS, type InstrumentId } from "../instruments";
 
 export type Mode = "drums" | "piano";
 
@@ -11,7 +11,7 @@ export type Action =
   | { type: "pad"; padId: string }
   | { type: "note"; offset: number }
   | { type: "octave"; delta: number }
-  | { type: "sound"; sound: SynthSound }
+  | { type: "instrument"; instrument: InstrumentId }
   | { type: "mode" }
   | { type: "select"; padId: string }
   | { type: "record" }
@@ -43,12 +43,12 @@ export const PIANO_KEYS: { code: string; label: string; offset: number }[] = [
 const PIANO_OFFSET_BY_CODE = new Map(PIANO_KEYS.map((k) => [k.code, k.offset]));
 
 /** In piano mode 1–9 and 0 pick the instruments, in menu order. */
-export const SOUND_KEYS: { code: string; label: string; sound: SynthSound }[] = SYNTH_SOUNDS.slice(0, 10).map((s, i) => {
+export const INSTRUMENT_KEYS: { code: string; label: string; instrument: InstrumentId }[] = INSTRUMENT_IDS.map((instrument, i) => {
   const digit = String((i + 1) % 10);
-  return { code: `Digit${digit}`, label: digit, sound: s.id };
+  return { code: `Digit${digit}`, label: digit, instrument };
 });
 
-const SOUND_BY_CODE = new Map(SOUND_KEYS.map((k) => [k.code, k.sound]));
+const INSTRUMENT_BY_CODE = new Map(INSTRUMENT_KEYS.map((k) => [k.code, k.instrument]));
 
 export function actionForKey(
   key: KeyPress,
@@ -97,8 +97,8 @@ export function actionForKey(
     if (offset !== undefined) return { type: "note", offset };
     if (key.code === "KeyZ") return { type: "octave", delta: -1 };
     if (key.code === "KeyX") return { type: "octave", delta: 1 };
-    const sound = SOUND_BY_CODE.get(key.code);
-    return sound ? { type: "sound", sound } : null;
+    const instrument = INSTRUMENT_BY_CODE.get(key.code);
+    return instrument ? { type: "instrument", instrument } : null;
   }
 
   // Shift+pad key selects the pad to change its sound.

@@ -10,12 +10,13 @@
 // click a bar to remove it, drag up or down (or scroll) on it for volume, and
 // drag its right edge for length. Notes of other instruments show faint.
 
-import { isBlack, noteName, soundRole, type SynthSound } from "../instruments";
+import { type InstrumentId, isBlack, noteName, type SoundRole } from "../instruments";
 import { type Mode, PIANO_KEYS } from "../input/keyboard";
 import type { Pad } from "../kit";
 import { BEATS_PER_BAR, type Layer, type Looper, noteSteps, offGrid, STEPS_PER_BEAT, stepOf } from "../looper/looper";
 import { placeInKey } from "../scales";
 import type { MusicalKey } from "../settings";
+import { DEFAULT_INSTRUMENTS, instrumentRoles } from "../synthSettings";
 import { button, h, keysOrTouch, setText } from "./dom";
 
 export interface EditorHandlers {
@@ -24,20 +25,20 @@ export interface EditorHandlers {
   preview(pad: string): void;
   velocity(layerId: number, pad: string, step: number, delta: number): void;
   /** Draws a note; returns its length in steps, or null if none was placed. */
-  placeNote(layerId: number, sound: SynthSound, note: number, step: number, steps: number): number | null;
-  removeNote(layerId: number, sound: SynthSound, note: number, step: number): void;
+  placeNote(layerId: number, instrument: InstrumentId, note: number, step: number, steps: number): number | null;
+  removeNote(layerId: number, instrument: InstrumentId, note: number, step: number): void;
   /** Sets the length of the note covering `step`; returns its new length in steps. */
-  noteLength(layerId: number, sound: SynthSound, note: number, step: number, steps: number): number | null;
-  noteVelocity(layerId: number, sound: SynthSound, note: number, step: number, delta: number): void;
+  noteLength(layerId: number, instrument: InstrumentId, note: number, step: number, steps: number): number | null;
+  noteVelocity(layerId: number, instrument: InstrumentId, note: number, step: number, delta: number): void;
   /** Plays a note once, `steps` long, to hear it being placed. */
-  previewNote(sound: SynthSound, note: number, steps: number): void;
+  previewNote(instrument: InstrumentId, note: number, steps: number): void;
   endEdit(): void;
   close(): void;
 }
 
 /** What the piano plays: the grid's piano rows follow it. */
 export interface PianoContext {
-  sound: SynthSound;
+  instrument: InstrumentId;
   /** MIDI note of the lowest key on screen. */
   lowest: number;
   key: MusicalKey;
@@ -80,7 +81,8 @@ export class Editor {
   private steps = 0;
   private drag: Drag | null = null;
   private mode: Mode = "drums";
-  private piano: PianoContext = { sound: "lead", lowest: 60, key: { root: 0, scale: "major" } };
+  private piano: PianoContext = { instrument: "lead", lowest: 60, key: { root: 0, scale: "major" } };
+  private roles = instrumentRoles(DEFAULT_INSTRUMENTS);
   /** Length of the last note placed, for the next click; kept until the page reloads. */
   private lastSteps = FIRST_NOTE_STEPS;
   private looper: Looper | null = null;
@@ -131,9 +133,15 @@ export class Editor {
     this.redraw();
   }
 
+  /** What each instrument's sound is for, to color its notes. */
+  setRoles(roles: Record<InstrumentId, SoundRole>): void {
+    this.roles = roles;
+    this.redraw();
+  }
+
   /** The instrument, octave and key the piano rows follow. */
   setPiano(piano: PianoContext): void {
-    if (piano.sound !== this.piano.sound) this.endDrag();
+    if (piano.instrument !== this.piano.instrument) this.endDrag();
     this.piano = piano;
     this.redraw();
   }
@@ -303,17 +311,17 @@ export class Editor {
     let above = 0;
     let below = 0;
     // Other instruments first, so the chosen one's notes lie on top.
-    const ordered = [...layer.notes].sort((a, b) => Number(a.sound === this.piano.sound) - Number(b.sound === this.piano.sound));
+    const ordered = [...layer.notes].sort((a, b) => Number(a.sound === this.piano.instrument) - Number(b.sound === this.piano.instrument));
     for (const n of ordered) {
       if (n.note > top) above++;
       else if (n.note < bottom) below++;
       if (n.note > top || n.note < bottom) continue;
-      const own = n.sound === this.piano.sound;
+      const own = n.sound === this.piano.instrument;
       const { start, steps } = noteSteps(n, this.steps);
       const wraps = start + steps > this.steps;
       const pieces: [number, number][] = wraps ? [[start, this.steps - start], [0, start + steps - this.steps]] : [[start, steps]];
       pieces.forEach(([from, span], i) => {
-        const bar = h("span", { class: `note-bar role-${soundRole(n.sound)}${own ? "" : " other"}` });
+        const bar = h("span", { class: `note-bar role-${this.roles[n.sound]}${own ? "" : " other"}` });
         bar.style.gridRow = String(top - n.note + 2);
         bar.style.gridColumn = `${from + 1} / span ${span}`;
         bar.style.setProperty("--v", n.velocity.toFixed(2));
@@ -372,7 +380,7 @@ export class Editor {
 
   /** Piano mode: a press on a note starts a volume or length drag; on an empty cell it draws a note. */
   private onPianoDown(e: PointerEvent, target: HTMLElement, layerId: number): void {
-    const { sound } = this.piano;
+    const { instrument } = this.piano;
     const bar = target.closest<HTMLElement>(".note-bar");
     if (bar?.dataset.note) {
       e.preventDefault();
@@ -389,9 +397,9 @@ export class Editor {
     e.preventDefault();
     const note = Number(cell.dataset.row);
     const start = Number(cell.dataset.step);
-    const steps = this.handlers.placeNote(layerId, sound, note, start, this.lastSteps);
+    const steps = this.handlers.placeNote(layerId, instrument, note, start, this.lastSteps);
     if (steps === null) return;
-    this.handlers.previewNote(sound, note, steps);
+    this.handlers.previewNote(instrument, note, steps);
     this.drag = { kind: "draw", note, start, steps, drawn: false };
     this.grid.setPointerCapture(e.pointerId);
   }
@@ -406,7 +414,7 @@ export class Editor {
         if (!drag.drawn && steps === 1 && this.stepAtX(e.clientX) === drag.start) return;
         drag.drawn = true;
       }
-      const fitted = this.handlers.noteLength(this.layerId, this.piano.sound, drag.note, drag.start, steps);
+      const fitted = this.handlers.noteLength(this.layerId, this.piano.instrument, drag.note, drag.start, steps);
       if (drag.kind === "draw" && fitted !== null) drag.steps = fitted;
       return;
     }
@@ -415,7 +423,7 @@ export class Editor {
     drag.lastY = e.clientY;
     if (drag.moved < DRAG_THRESHOLD || dy === 0) return;
     if (drag.kind === "hit") this.handlers.velocity(this.layerId, drag.pad, drag.step, dy / DRAG_RANGE);
-    else this.handlers.noteVelocity(this.layerId, this.piano.sound, drag.note, drag.step, dy / DRAG_RANGE);
+    else this.handlers.noteVelocity(this.layerId, this.piano.instrument, drag.note, drag.step, dy / DRAG_RANGE);
   }
 
   private onPointerUp(): void {
@@ -424,7 +432,7 @@ export class Editor {
     if (!drag || this.layerId === null) return;
     if (drag.kind === "hit" && drag.moved < DRAG_THRESHOLD) this.handlers.toggle(this.layerId, drag.pad, drag.step);
     if (drag.kind === "volume" && drag.moved < DRAG_THRESHOLD) {
-      this.handlers.removeNote(this.layerId, this.piano.sound, drag.note, drag.step);
+      this.handlers.removeNote(this.layerId, this.piano.instrument, drag.note, drag.step);
     }
     if (drag.kind === "draw") this.lastSteps = drag.steps;
     this.handlers.endEdit();
@@ -438,7 +446,7 @@ export class Editor {
       const bar = target.closest<HTMLElement>(".note-bar");
       if (!bar?.dataset.note) return;
       e.preventDefault();
-      this.handlers.noteVelocity(this.layerId, this.piano.sound, Number(bar.dataset.note), Number(bar.dataset.step), notches * WHEEL_STEP);
+      this.handlers.noteVelocity(this.layerId, this.piano.instrument, Number(bar.dataset.note), Number(bar.dataset.step), notches * WHEEL_STEP);
       return;
     }
     const cell = target.closest<HTMLElement>(".cell.on");

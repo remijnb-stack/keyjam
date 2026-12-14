@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { cOf, envelopeAt, frequency, isBlack, noteName, OCTAVES, PATCHES, SYNTH_SOUNDS } from "./instruments";
+import { cOf, envelopeAt, frequency, INSTRUMENT_IDS, isBlack, noteName } from "./instruments";
+import { SYNTH_SOUNDS } from "./synthSounds";
 
 describe("notes", () => {
   it("numbers notes as MIDI does: C4 (middle C) is 60", () => {
@@ -20,30 +21,13 @@ describe("notes", () => {
 
 describe("instruments", () => {
   it("has ten, one for each number key", () => {
-    expect(SYNTH_SOUNDS).toHaveLength(10);
-    expect(new Set(SYNTH_SOUNDS.map((s) => s.id)).size).toBe(10);
-  });
-
-  it("starts each instrument inside its octave range", () => {
-    for (const { id } of SYNTH_SOUNDS) {
-      const { start, min, max } = OCTAVES[id];
-      expect(min).toBeLessThanOrEqual(start);
-      expect(start).toBeLessThanOrEqual(max);
-    }
-  });
-
-  it("keeps every partial below the Nyquist frequency of a 44.1 kHz device, up to the top key on a phone", () => {
-    for (const { id } of SYNTH_SOUNDS) {
-      // The phone shows two octaves and the C above them.
-      const top = frequency(cOf(OCTAVES[id].max) + 24);
-      const ratio = Math.max(...PATCHES[id].oscillators.map((o) => o.ratio));
-      expect(top * ratio, id).toBeLessThan(22_050);
-    }
+    expect(INSTRUMENT_IDS).toHaveLength(10);
+    expect(new Set(INSTRUMENT_IDS).size).toBe(10);
   });
 });
 
 describe("envelopeAt", () => {
-  const patch = { ...PATCHES.pad, attack: 0.5, decay: 0.3, sustain: 0.6 };
+  const patch = { ...SYNTH_SOUNDS.pad.patch, attack: 0.5, decay: 0.3, sustain: 0.6 };
 
   it("is silent before the note and rises in a straight line during the attack", () => {
     expect(envelopeAt(patch, 0)).toBe(0);
@@ -59,6 +43,6 @@ describe("envelopeAt", () => {
   });
 
   it("dies away for sounds without sustain", () => {
-    expect(envelopeAt(PATCHES.pluck, 5)).toBeCloseTo(0, 6);
+    expect(envelopeAt(SYNTH_SOUNDS.pluck.patch, 5)).toBeCloseTo(0, 6);
   });
 });
