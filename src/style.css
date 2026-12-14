@@ -1079,6 +1079,34 @@ button.variant.on {
   color: #0b0c10;
 }
 
+/* The sounds an instrument can play: two columns, each with a stripe in the color of what it's for. */
+.synth-sounds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+button.synth-sound {
+  padding: 5px 8px 5px 10px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: inset 3px 0 0 var(--synth);
+}
+
+button.synth-sound.role-bass {
+  --synth: var(--bass);
+}
+
+button.synth-sound.role-keys {
+  --synth: var(--keys);
+}
+
+button.synth-sound.role-lead {
+  --synth: var(--lead);
+}
+
 .sliders {
   display: flex;
   flex-direction: column;

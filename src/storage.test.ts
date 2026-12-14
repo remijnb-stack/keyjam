@@ -136,10 +136,29 @@ describe("saving and loading", () => {
         },
       }),
     );
-    expect(session.instruments.pad).toEqual({ tone: 0.2, attack: 1.5, release: 3, volume: 0.6 });
+    // Saved before v2i, without a sound: the instrument plays the sound it's named after.
+    expect(session.instruments.pad).toEqual({ sound: "pad", tone: 0.2, attack: 1.5, release: 3, volume: 0.6 });
     expect(session.instruments.lead).toEqual({ ...DEFAULT_INSTRUMENTS.lead, tone: 1, release: RELEASE_RANGE.min });
     expect(session.instruments.bass).toEqual(DEFAULT_INSTRUMENTS.bass);
     expect(session.instruments).not.toHaveProperty("kazoo");
+  });
+
+  it("keeps the sound each instrument plays, and falls back to its own sound for one that doesn't exist", () => {
+    const session = parseSession(
+      JSON.stringify({
+        instruments: {
+          epiano: { sound: "guitar-muted", tone: 0.4, attack: 0.002, release: 0.05, volume: 0.7 },
+          organ: { sound: "banjo", tone: 0.6 },
+        },
+      }),
+    );
+    expect(session.instruments.epiano).toEqual({ sound: "guitar-muted", tone: 0.4, attack: 0.002, release: 0.05, volume: 0.7 });
+    expect(session.instruments.organ).toEqual({ ...DEFAULT_INSTRUMENTS.organ, tone: 0.6 });
+  });
+
+  it("round-trips the instruments as saved", () => {
+    const instruments = { ...DEFAULT_INSTRUMENTS, lead: { sound: "supersaw" as const, tone: 0.7, attack: 0.01, release: 0.5, volume: 0.9 } };
+    expect(parseSession(JSON.stringify({ instruments })).instruments).toEqual(instruments);
   });
 
   it("gives sessions saved before the instrument settings the instruments as made", () => {

@@ -15,7 +15,7 @@
 // - Swing moves every second 1/16 (or 1/8) note later: 50% is straight, 66%
 //   a triplet feel. It is baked into the timing, just off the grid.
 
-import { MIN_NOTE, MAX_NOTE, type SynthSound } from "./instruments";
+import { MIN_NOTE, MAX_NOTE, type InstrumentId } from "./instruments";
 import { type LoopBars, type SavedLoop, BEATS_PER_BAR, STEPS_PER_BEAT } from "./looper/looper";
 import type { MusicalKey } from "./settings";
 
@@ -23,7 +23,7 @@ export type PartName = "Kick" | "Snare/Clap" | "Hats" | "Percussion" | "Bass" | 
 
 export type BeatLayer =
   | { name: PartName; pads: Record<string, string> }
-  | { name: PartName; sound: SynthSound; notes: string };
+  | { name: PartName; sound: InstrumentId; notes: string };
 
 export interface Beat {
   genre: string;

@@ -3,9 +3,10 @@
 // editor. + Layer adds an empty layer to fill in the editor; the WAV button
 // exports the loop.
 
-import { soundRole } from "../instruments";
+import type { InstrumentId, SoundRole } from "../instruments";
 import { PAD_BY_ID, type PadRow } from "../kit";
 import type { Looper, Recording } from "../looper/looper";
+import { DEFAULT_INSTRUMENTS, instrumentRoles } from "../synthSettings";
 import { button, h, keysOrTouch } from "./dom";
 
 export interface LayerHandlers {
@@ -28,7 +29,11 @@ function segments(beat: number, length: number, loopBeats: number): [number, num
   return end <= loopBeats ? [[beat, length]] : [[beat, loopBeats - beat], [0, end - loopBeats]];
 }
 
-function miniTimeline({ hits, notes }: Readonly<Recording>, loopBeats: number): { el: HTMLElement; playhead: HTMLElement } {
+function miniTimeline(
+  { hits, notes }: Readonly<Recording>,
+  loopBeats: number,
+  roles: Record<InstrumentId, SoundRole>,
+): { el: HTMLElement; playhead: HTMLElement } {
   const playhead = h("span", { class: "mini-playhead" });
   const el = h("div", { class: "mini", "aria-hidden": "true" });
   // Notes as bars, higher notes higher up.
@@ -37,7 +42,7 @@ function miniTimeline({ hits, notes }: Readonly<Recording>, loopBeats: number): 
   for (const n of notes) {
     const top = high === low ? 0.5 : 0.85 - (0.7 * (n.note - low)) / (high - low);
     for (const [from, length] of segments(n.beat, n.length, loopBeats)) {
-      const bar = h("span", { class: `bar role-${soundRole(n.sound)}` });
+      const bar = h("span", { class: `bar role-${roles[n.sound]}` });
       bar.style.left = `${(from / loopBeats) * 100}%`;
       bar.style.width = `${(length / loopBeats) * 100}%`;
       bar.style.top = `${top * 100}%`;
@@ -66,6 +71,8 @@ export class LayersPanel {
   private readonly addButton: HTMLButtonElement;
   private exporting = false;
   private playheads: HTMLElement[] = [];
+  /** What each instrument's sound is for, to color its notes; the cards follow at the next update. */
+  roles = instrumentRoles(DEFAULT_INSTRUMENTS);
 
   constructor(private readonly handlers: LayerHandlers) {
     this.count = h("span", { class: "count" });
@@ -91,7 +98,7 @@ export class LayersPanel {
     this.playheads = [];
 
     for (const layer of looper.layers) {
-      const { el: mini, playhead } = miniTimeline(layer, looper.loopBeats);
+      const { el: mini, playhead } = miniTimeline(layer, looper.loopBeats, this.roles);
       this.playheads.push(playhead);
       const audible = looper.audible(layer);
       const card = h(
@@ -121,7 +128,7 @@ export class LayersPanel {
 
     const take = looper.takeRecording;
     if (take !== null) {
-      const { el: mini, playhead } = miniTimeline(take, looper.loopBeats);
+      const { el: mini, playhead } = miniTimeline(take, looper.loopBeats, this.roles);
       this.playheads.push(playhead);
       cards.push(
         h(

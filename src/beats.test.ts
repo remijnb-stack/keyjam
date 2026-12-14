@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { type Beat, BEATS, beatLoop, beatSlug, beatTitle } from "./beats";
-import { OCTAVES } from "./instruments";
 import { DEFAULT_KIT } from "./kit";
 import { SCALE_BY_ID } from "./scales";
 import { parseLoop } from "./storage";
+import { madeSound, SYNTH_SOUNDS } from "./synthSounds";
 
 const A_MINOR = { root: 9, scale: "minor" as const };
 
@@ -163,7 +163,7 @@ describe("the built-in beats", () => {
     for (const beat of BEATS) {
       for (const { sound, note } of beatLoop(beat).layers.flatMap((layer) => layer.notes)) {
         const octave = Math.floor(note / 12) - 1;
-        const { min, max } = OCTAVES[sound];
+        const { min, max } = SYNTH_SOUNDS[madeSound(sound)].octaves;
         expect(octave >= min && octave <= max, `${beatTitle(beat)}: ${sound} ${note}`).toBe(true);
       }
     }

@@ -33,15 +33,16 @@ keys, as in GarageBand's Musical Typing:
 | `A` `S` `D` `F` `G` `H` `J` `K` `L` `;` | white keys, C up to the E an octave higher |
 | `W` `E` `T` `Y` `U` `O` `P` | black keys |
 | `Z` `X` | octave down / up |
-| `1` … `9` `0` | pick the instrument |
+| `1` … `9` `0` | pick one of the ten instruments |
 
 A note sounds while you hold its key, and you can play chords. You can also
 play the piano with the mouse, and slide from key to key.
 
 Pick the instrument in the menu above the piano, or with the number keys;
-each keeps its own octave:
+each keeps its own octave. Each starts on the sound it's named after, and
+you can give it any other sound (see below):
 
-| Key | Instrument | |
+| Key | Starts as | |
 | --- | --- | --- |
 | `1` | Bass | plucky, round bass |
 | `2` | Lead | bright, wide lead |
@@ -59,16 +60,36 @@ download. Notes and the keys they light up are colored by what the
 instrument is for: purple for bass, green for chords, pink for leads.
 
 In piano mode the **Sound** block in the side bar shows the instrument you
-play, to shape it:
+play. Pick the sound it plays, grouped like the pads' samples (click one to
+hear it on the scale's root):
 
-- **Tone**: duller or brighter (0% is the instrument as made).
+| Group | Sounds |
+| --- | --- |
+| Bass | Bass, Sub bass, Acid bass, **808 bass** (deep, drops into the note), **Reese bass** (two saws that churn) |
+| Lead | Lead, Pluck, **Supersaw** (huge and wide), **Melodica** (reedy, with breath) |
+| Chords | E-piano, Organ, Pad, Strings, **Brass** (opens with a "bwah") |
+| Guitar | **Clean guitar**, **Muted guitar** (short chops, the reggae skank), **Overdrive guitar** |
+| Mallets | Bells, **Marimba**, **Kalimba** |
+
+So `4` can be a guitar instead of the organ. The instrument is then named
+and colored after its sound, in the menu, the grid and the layer cards.
+The guitars and the kalimba are plucked strings the browser works out
+itself; they die away while held, as a real string does.
+
+Then shape it:
+
+- **Tone**: duller or brighter (0% is the sound as made).
 - **Attack**: how fast a note comes in, from a hard 2 ms to a slow 2 s swell.
 - **Release**: how long a note rings on after you let go.
 - **Volume**.
 
-Double-click a slider to reset it; **Reset** puts the instrument back to how
-it was made. As with the pads, the settings belong to the instrument, so
-notes you already recorded follow them. They're remembered in this browser.
+Picking another sound keeps Tone and Volume and takes Attack and Release
+from the new sound, and the octave only moves if the new sound doesn't go
+there. Double-click a slider to reset it; **Reset** puts the instrument back
+to the sound it's named after, as made. As with the pads, the sound and the
+settings belong to the instrument, so notes you already recorded follow
+them, and so do the beats. They're remembered in this browser (not in
+**Save as beat**, and `Ctrl+Z` doesn't undo them).
 
 Pick a root note and a scale (major, minor or minor pentatonic) above the
 piano. Keys in the scale are bright and the root is yellow; the other keys
@@ -240,9 +261,11 @@ Vite + TypeScript, no framework. Sound runs on the Web Audio API.
   and corrects recorded hits for latency (`latency.ts`).
 - `src/input/keyboard.ts` maps keys to actions; `src/kit.ts` defines the pads and the
   default kit, `src/library.ts` the samples, `src/sound.ts` a pad's sound settings.
-- `src/instruments.ts` has the notes and the synth instruments, `src/synthSettings.ts` how
-  the player shaped them; `src/audio/synth.ts` plays
-  a synth note, `src/audio/liveTiming.ts` keeps live playing evenly timed.
+- `src/instruments.ts` has the notes, the ten instruments and how a synth sound is made,
+  `src/synthSounds.ts` the sounds an instrument can play, `src/synthSettings.ts` which sound
+  each instrument plays and how the player shaped it; `src/audio/synth.ts` plays
+  a synth note, `src/audio/string.ts` works out a plucked string, and
+  `src/audio/liveTiming.ts` keeps live playing evenly timed.
 - `src/beats.ts` holds the built-in beats, written as readable step patterns, and turns
   one into a loop.
 - `src/myBeats.ts` keeps the player's own beats in the browser.

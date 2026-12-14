@@ -2,11 +2,12 @@
 // What comes back from storage is checked field by field: anything broken
 // or out of range is dropped or replaced by its default, never trusted.
 
-import { MAX_NOTE, MIN_NOTE, SYNTH_SOUND_IDS, type SynthSound } from "./instruments";
+import { INSTRUMENT_ID_SET, INSTRUMENT_IDS, type InstrumentId, MAX_NOTE, MIN_NOTE } from "./instruments";
 import { copyKit, DEFAULT_KIT, type Kit } from "./kit";
 import { LOOP_BAR_OPTIONS, MAX_BPM, MIN_BPM, MIN_VELOCITY, BEATS_PER_BAR, type LoopBars, type SavedLoop } from "./looper/looper";
 import { cleanSettings, type SoundSettings } from "./sound";
-import { cleanSynthSettings, copyInstruments, DEFAULT_INSTRUMENTS, type Instruments } from "./synthSettings";
+import { cleanSynthSettings, copyInstruments, DEFAULT_INSTRUMENTS, defaultSynthSettings, type Instruments } from "./synthSettings";
+import { isSynthSound } from "./synthSounds";
 
 const KEY = "keyjam.session.v1";
 
@@ -42,15 +43,21 @@ export function parseKit(value: unknown): Kit {
   return kit;
 }
 
-/** Every instrument gets its saved settings, each one checked; sessions saved before v2e have none. */
+/**
+ * Every instrument gets its saved settings, each one checked. Sessions saved
+ * before v2e have none, and before v2i no sound: each instrument then plays
+ * the sound it's named after.
+ */
 export function parseInstruments(value: unknown): Instruments {
   const instruments = copyInstruments(DEFAULT_INSTRUMENTS);
   if (!isObject(value)) return instruments;
-  for (const sound of SYNTH_SOUND_IDS as Set<SynthSound>) {
-    const saved = value[sound];
+  for (const id of INSTRUMENT_IDS) {
+    const saved = value[id];
     if (!isObject(saved)) continue;
-    const made = instruments[sound];
-    instruments[sound] = cleanSynthSettings(sound, {
+    const sound = isSynthSound(saved.sound) ? saved.sound : instruments[id].sound;
+    const made = defaultSynthSettings(sound);
+    instruments[id] = cleanSynthSettings(id, {
+      sound,
       tone: num(saved.tone, made.tone),
       attack: num(saved.attack, made.attack),
       release: num(saved.release, made.release),
@@ -82,13 +89,13 @@ export function parseLoop(value: unknown): SavedLoop | null {
     });
     // Loops saved before piano mode have no notes.
     const notes = (Array.isArray(layer.notes) ? layer.notes : []).flatMap((n) => {
-      if (!isObject(n) || typeof n.sound !== "string" || !SYNTH_SOUND_IDS.has(n.sound)) return [];
+      if (!isObject(n) || typeof n.sound !== "string" || !INSTRUMENT_ID_SET.has(n.sound)) return [];
       const note = num(n.note, -1);
       const beat = num(n.beat, -1);
       const length = num(n.length, -1);
       if (!Number.isInteger(note) || note < MIN_NOTE || note > MAX_NOTE) return [];
       if (beat < 0 || beat >= loopBeats || length <= 0) return [];
-      return [{ sound: n.sound as SynthSound, note, beat, length: Math.min(length, loopBeats), velocity: velocity(n.velocity) }];
+      return [{ sound: n.sound as InstrumentId, note, beat, length: Math.min(length, loopBeats), velocity: velocity(n.velocity) }];
     });
     layers.push({
       name: typeof layer.name === "string" ? layer.name.slice(0, 40) : `Layer ${layers.length + 1}`,

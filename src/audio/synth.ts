@@ -1,11 +1,15 @@
-// One synth note in Web Audio: oscillators -> low-pass filter -> envelope.
-// It sounds until it is released; then it fades out over the release time.
+// One synth note in Web Audio: oscillators, a plucked string and noise are
+// mixed, driven into distortion if the patch asks for it, and go through a
+// low-pass filter and a volume envelope. It sounds until it is released; then
+// it fades out over the release time.
 
 import { envelopeAt, frequency, type Patch } from "../instruments";
+import { driveCurve } from "./softClip";
+import { pluckedString } from "./string";
 
 export interface SynthNodes {
-  /** The oscillators, and the vibrato's, to stop once the note has faded. */
-  sources: OscillatorNode[];
+  /** What makes the sound, and the vibrato: to stop once the note has faded. The first one ends last. */
+  sources: AudioScheduledSourceNode[];
   filter: BiquadFilterNode;
   envelope: GainNode;
   /** Every node, to disconnect once the note has ended. */
@@ -13,6 +17,40 @@ export interface SynthNodes {
   /** When the note started, and its peak volume: to release it smoothly from wherever the envelope is. */
   start: number;
   peak: number;
+}
+
+/** Plucked strings worked out so far, by sample rate, note and string; the least recently played go first. */
+const strings = new Map<string, AudioBuffer>();
+const STRINGS_KEPT = 32;
+
+function stringBuffer(ctx: BaseAudioContext, note: number, string: NonNullable<Patch["string"]>): AudioBuffer {
+  const key = `${ctx.sampleRate}:${note}:${string.decay}:${string.brightness}`;
+  const kept = strings.get(key);
+  strings.delete(key);
+  const buffer = kept ?? toBuffer(ctx, pluckedString(ctx.sampleRate, frequency(note), string.decay, string));
+  strings.set(key, buffer);
+  if (strings.size > STRINGS_KEPT) strings.delete(strings.keys().next().value!);
+  return buffer;
+}
+
+/** A second of white noise per sample rate, played on a loop. */
+const noises = new Map<number, AudioBuffer>();
+
+function noiseBuffer(ctx: BaseAudioContext): AudioBuffer {
+  let buffer = noises.get(ctx.sampleRate);
+  if (!buffer) {
+    const data = new Float32Array(ctx.sampleRate);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    buffer = toBuffer(ctx, data);
+    noises.set(ctx.sampleRate, buffer);
+  }
+  return buffer;
+}
+
+function toBuffer(ctx: BaseAudioContext, data: Float32Array<ArrayBuffer>): AudioBuffer {
+  const buffer = ctx.createBuffer(1, data.length, ctx.sampleRate);
+  buffer.copyToChannel(data, 0);
+  return buffer;
 }
 
 /** Starts a note at `time` (audio clock) and connects it to `out`. */
@@ -30,19 +68,60 @@ export function startSynth(ctx: BaseAudioContext, out: AudioNode, patch: Patch, 
   envelope.gain.setTargetAtTime(peak * patch.sustain, time + patch.attack, patch.decay / 3);
 
   const all: AudioNode[] = [filter, envelope];
-  const sources = patch.oscillators.map((o) => {
+  // Everything that sounds goes into the mix: the filter, or the distortion in front of it.
+  let mix: AudioNode = filter;
+  if (patch.drive) {
+    const shaper = ctx.createWaveShaper();
+    shaper.curve = driveCurve(patch.drive);
+    shaper.oversample = "2x";
+    shaper.connect(filter);
+    all.push(shaper);
+    mix = shaper;
+  }
+
+  const sources: AudioScheduledSourceNode[] = [];
+  /** The pitch of every source, in cents, for the vibrato and the pitch drop to move. */
+  const pitches: { cents: AudioParam; base: number }[] = [];
+  const play = (source: AudioScheduledSourceNode, level: number, decay?: number) => {
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(level, time);
+    if (decay) gain.gain.setTargetAtTime(0, time, decay / 3);
+    source.connect(gain).connect(mix);
+    source.start(time);
+    sources.push(source);
+    all.push(source, gain);
+  };
+
+  // Oscillators and noise sound until the note is let go, so one of them comes
+  // first when there is one: a string can end on its own while the note is held.
+  for (const o of patch.oscillators) {
     const osc = ctx.createOscillator();
     osc.type = o.type;
     osc.frequency.value = frequency(note) * o.ratio;
     osc.detune.value = o.detune;
-    const level = ctx.createGain();
-    level.gain.setValueAtTime(o.level, time);
-    if (o.decay) level.gain.setTargetAtTime(0, time, o.decay / 3);
-    osc.connect(level).connect(filter);
-    osc.start(time);
-    all.push(osc, level);
-    return osc;
-  });
+    pitches.push({ cents: osc.detune, base: o.detune });
+    play(osc, o.level, o.decay);
+  }
+  if (patch.noise) {
+    const noise = ctx.createBufferSource();
+    noise.buffer = noiseBuffer(ctx);
+    noise.loop = true;
+    play(noise, patch.noise.level, patch.noise.decay);
+  }
+  if (patch.string) {
+    const string = ctx.createBufferSource();
+    string.buffer = stringBuffer(ctx, note, patch.string);
+    pitches.push({ cents: string.detune, base: 0 });
+    play(string, patch.string.level);
+  }
+
+  if (patch.pitchDrop) {
+    const { semitones, time: drop } = patch.pitchDrop;
+    for (const { cents, base } of pitches) {
+      cents.setValueAtTime(base + semitones * 100, time);
+      cents.setTargetAtTime(base, time, drop / 3);
+    }
+  }
 
   if (patch.vibrato) {
     // One slow oscillator moves the pitch of all the others, in cents.
@@ -53,7 +132,7 @@ export function startSynth(ctx: BaseAudioContext, out: AudioNode, patch: Patch, 
     amount.gain.setValueAtTime(delay > 0 ? 0 : depth, time);
     if (delay > 0) amount.gain.linearRampToValueAtTime(depth, time + delay);
     lfo.connect(amount);
-    for (const osc of sources) amount.connect(osc.detune);
+    for (const { cents } of pitches) amount.connect(cents);
     lfo.start(time);
     all.push(lfo, amount);
     sources.push(lfo);
