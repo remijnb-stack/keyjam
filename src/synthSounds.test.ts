@@ -24,7 +24,36 @@ describe("synth sounds", () => {
     for (const [name, group] of Object.entries(added)) {
       expect(SYNTH_SOUND_LIST.find((s) => s.name === name)?.group, name).toBe(group);
     }
-    expect(SYNTH_SOUND_LIST).toHaveLength(20);
+  });
+
+  it("has two variants of each of the first ten sounds, listed right after it in its group", () => {
+    const variants = {
+      bass: ["Round bass", "Wobble bass"],
+      sub: ["Dub sub", "Square sub"],
+      acid: ["Square acid", "Driven acid"],
+      lead: ["Square lead", "Screaming lead"],
+      pluck: ["Soft pluck", "Glass pluck"],
+      epiano: ["Bright e-piano", "Tremolo e-piano"],
+      organ: ["Rock organ", "Bubble organ"],
+      pad: ["Sweep pad", "Air pad"],
+      strings: ["Pizzicato strings", "Slow strings"],
+      bells: ["Music box", "Tubular bells"],
+    } as const;
+    const names = SYNTH_SOUND_LIST.map((s) => s.name);
+    for (const [id, [first, second]] of Object.entries(variants)) {
+      const original = SYNTH_SOUNDS[id as keyof typeof variants];
+      const at = names.indexOf(original.name);
+      expect(names.slice(at + 1, at + 3), id).toEqual([first, second]);
+      for (const name of [first, second]) {
+        expect(SYNTH_SOUND_LIST.find((s) => s.name === name)?.group, name).toBe(original.group);
+      }
+    }
+    expect(SYNTH_SOUND_LIST).toHaveLength(40);
+  });
+
+  it("keeps the names of the first ten sounds", () => {
+    const names = ["Bass", "Lead", "E-piano", "Organ", "Pad", "Strings", "Pluck", "Bells", "Sub bass", "Acid bass"];
+    expect(INSTRUMENT_IDS.map((id) => SYNTH_SOUNDS[madeSound(id)].name)).toEqual(names);
   });
 
   it("names every sound once, and shows every group", () => {
@@ -58,6 +87,26 @@ describe("synth sounds", () => {
       const ratio = Math.max(1, ...patch.oscillators.map((o) => o.ratio));
       expect(top * ratio, id).toBeLessThan(22_050);
     }
+  });
+
+  it("keeps a wobbling filter below the Nyquist frequency and above the lowest notes' rumble", () => {
+    for (const { id, patch } of SYNTH_SOUND_LIST) {
+      if (!patch.wobble) continue;
+      const widest = Math.max(patch.filter.from, patch.filter.to) * 2 ** patch.wobble.depth;
+      const narrowest = Math.min(patch.filter.from, patch.filter.to) / 2 ** patch.wobble.depth;
+      expect(widest, id).toBeLessThan(22_050);
+      expect(narrowest, id).toBeGreaterThan(20);
+    }
+  });
+
+  it("keeps every tremolo between still and silent", () => {
+    for (const { id, patch } of SYNTH_SOUND_LIST) {
+      if (!patch.tremolo) continue;
+      expect(patch.tremolo.depth, id).toBeGreaterThan(0);
+      expect(patch.tremolo.depth, id).toBeLessThanOrEqual(1);
+    }
+    expect(SYNTH_SOUNDS["epiano-tremolo"].patch.tremolo).toBeDefined();
+    expect(SYNTH_SOUNDS["bass-wobble"].patch.wobble).toBeDefined();
   });
 
   it("knows which ids are sounds", () => {

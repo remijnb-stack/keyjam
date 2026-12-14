@@ -65,15 +65,15 @@ hear it on the scale's root):
 
 | Group | Sounds |
 | --- | --- |
-| Bass | Bass, Sub bass, Acid bass, **808 bass** (deep, drops into the note), **Reese bass** (two saws that churn) |
-| Lead | Lead, Pluck, **Supersaw** (huge and wide), **Melodica** (reedy, with breath) |
-| Chords | E-piano, Organ, Pad, Strings, **Brass** (opens with a "bwah") |
+| Bass | Bass, **Round bass** (warm, no pluck), **Wobble bass** (the filter opens and closes three times a second), Sub bass, **Dub sub** (soft, hangs on), **Square sub** (growly; a phone still plays some of it), Acid bass, **Square acid** (hollower), **Driven acid** (screams), **808 bass** (deep, drops into the note), **Reese bass** (two saws that churn) |
+| Lead | Lead, **Square lead** (hollow, singing), **Screaming lead** (distorted), Pluck, **Soft pluck** (dull and gentle), **Glass pluck** (glassy and short), **Supersaw** (huge and wide), **Melodica** (reedy, with breath) |
+| Chords | E-piano, **Bright e-piano** (more bite), **Tremolo e-piano** (the volume goes up and down), Organ, **Rock organ** (distorted, with a key click), **Bubble organ** (short, the reggae bubble), Pad, **Sweep pad** (the filter slowly opens and closes), **Air pad** (light, with breath), Strings, **Pizzicato strings** (plucked), **Slow strings** (a long swell), **Brass** (opens with a "bwah") |
 | Guitar | **Clean guitar**, **Muted guitar** (short chops, the reggae skank), **Overdrive guitar** |
-| Mallets | Bells, **Marimba**, **Kalimba** |
+| Mallets | Bells, **Music box** (small and high), **Tubular bells** (low and long), **Marimba**, **Kalimba** |
 
 So `4` can be a guitar instead of the organ. The instrument is then named
 and colored after its sound, in the menu, the grid and the layer cards.
-The guitars and the kalimba are plucked strings the browser works out
+The guitars, the pizzicato strings and the kalimba are plucked strings the browser works out
 itself; they die away while held, as a real string does.
 
 Then shape it:

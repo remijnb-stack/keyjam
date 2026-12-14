@@ -167,8 +167,15 @@ each merged when its checks pass.
       follow it, not in *Save as beat*, not undone by `Ctrl+Z`
 
 **More of each sound (v2j)**
-- [ ] Two variants of each of the first ten sounds, such as Round and Wobble
-      bass, or Bright and Tremolo E-piano
+- [x] Two variants of each of the first ten sounds, right after it in its
+      group: Round and Wobble bass, Dub and Square sub, Square and Driven
+      acid, Square and Screaming lead, Soft and Glass pluck, Bright and
+      Tremolo e-piano, Rock and Bubble organ, Sweep and Air pad, Pizzicato
+      and Slow strings, Music box and Tubular bells. 40 sounds in all
+- [x] Two new building blocks in the synth: a wobble (the filter moves up
+      and down) and a tremolo (the volume does)
+- [x] A note the loop plays that is shorter than its attack now swells in,
+      instead of staying silent until it is let go
 
 **Later**
 - [ ] More sounds: FM bass, Chiptune, Flute, Rave stab, Dub chord, Choir,
