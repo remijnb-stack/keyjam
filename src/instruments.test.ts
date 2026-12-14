@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cOf, envelopeAt, frequency, INSTRUMENT_IDS, isBlack, noteName } from "./instruments";
+import { cOf, envelopeAt, frequency, INSTRUMENT_IDS, isBlack, noteName, tremoloGain } from "./instruments";
 import { SYNTH_SOUNDS } from "./synthSounds";
 
 describe("notes", () => {
@@ -44,5 +44,15 @@ describe("envelopeAt", () => {
 
   it("dies away for sounds without sustain", () => {
     expect(envelopeAt(SYNTH_SOUNDS.pluck.patch, 5)).toBeCloseTo(0, 6);
+  });
+});
+
+describe("tremoloGain", () => {
+  it("swings the volume between 1 - depth and 1", () => {
+    for (const depth of [0, 0.3, 0.5, 1]) {
+      const { base, swing } = tremoloGain(depth);
+      expect(base + swing).toBeCloseTo(1);
+      expect(base - swing).toBeCloseTo(1 - depth);
+    }
   });
 });

@@ -57,6 +57,46 @@ const DEFINITIONS = {
       level: 0.4,
     },
   },
+  // A round bass: a sine and a triangle under a low filter, warm and soft, with no pluck.
+  "bass-round": {
+    name: "Round bass",
+    group: "bass",
+    role: "bass",
+    octaves: { start: 2, min: 1, max: 3 },
+    patch: {
+      oscillators: [
+        { type: "sine", detune: 0, ratio: 1, level: 0.8 },
+        { type: "triangle", detune: 0, ratio: 1, level: 0.4 },
+      ],
+      filter: { from: 900, to: 550, time: 0.2, q: 0.7 },
+      attack: 0.005,
+      decay: 0.4,
+      sustain: 0.8,
+      release: 0.12,
+      level: 0.32,
+    },
+  },
+  // A wobble bass: detuned saws and a sub octave, with a filter that opens and closes three times a second.
+  "bass-wobble": {
+    name: "Wobble bass",
+    group: "bass",
+    role: "bass",
+    octaves: { start: 2, min: 1, max: 3 },
+    patch: {
+      oscillators: [
+        { type: "sawtooth", detune: -6, ratio: 1, level: 0.5 },
+        { type: "sawtooth", detune: 6, ratio: 1, level: 0.5 },
+        { type: "sine", detune: 0, ratio: 0.5, level: 0.4 },
+      ],
+      filter: { from: 600, to: 600, time: 0.1, q: 6 },
+      wobble: { rate: 3, depth: 2 },
+      attack: 0.005,
+      decay: 0.3,
+      sustain: 0.9,
+      release: 0.1,
+      level: 0.34,
+    },
+  },
   // A deep sub bass: a sine, with an octave above so small speakers still give a hint of it.
   sub: {
     name: "Sub bass",
@@ -76,6 +116,44 @@ const DEFINITIONS = {
       level: 0.5,
     },
   },
+  // A dub sub: a pure sine that comes in softly and hangs on after the key is let go; for dub and reggae.
+  "sub-dub": {
+    name: "Dub sub",
+    group: "bass",
+    role: "bass",
+    octaves: { start: 1, min: 1, max: 2 },
+    patch: {
+      oscillators: [
+        { type: "sine", detune: 0, ratio: 1, level: 1 },
+        { type: "triangle", detune: 0, ratio: 2, level: 0.1 },
+      ],
+      filter: { from: 800, to: 800, time: 0.1, q: 0.5 },
+      attack: 0.03,
+      decay: 1,
+      sustain: 0.9,
+      release: 0.6,
+      level: 0.43,
+    },
+  },
+  // A square sub: a filtered square under a sine, growly, so a phone speaker still plays some of it.
+  "sub-square": {
+    name: "Square sub",
+    group: "bass",
+    role: "bass",
+    octaves: { start: 1, min: 1, max: 2 },
+    patch: {
+      oscillators: [
+        { type: "square", detune: 0, ratio: 1, level: 0.6 },
+        { type: "sine", detune: 0, ratio: 1, level: 0.4 },
+      ],
+      filter: { from: 600, to: 380, time: 0.2, q: 1 },
+      attack: 0.004,
+      decay: 0.3,
+      sustain: 0.85,
+      release: 0.1,
+      level: 0.35,
+    },
+  },
   // A squelchy acid bass: one saw through a resonant filter that sweeps down on every note.
   acid: {
     name: "Acid bass",
@@ -90,6 +168,39 @@ const DEFINITIONS = {
       sustain: 0.6,
       release: 0.08,
       level: 0.25,
+    },
+  },
+  // A square acid bass: the same squelch from a square, hollower than the saw.
+  "acid-square": {
+    name: "Square acid",
+    group: "bass",
+    role: "bass",
+    octaves: { start: 2, min: 1, max: 3 },
+    patch: {
+      oscillators: [{ type: "square", detune: 0, ratio: 1, level: 0.9 }],
+      filter: { from: 3000, to: 240, time: 0.2, q: 14 },
+      attack: 0.003,
+      decay: 0.25,
+      sustain: 0.6,
+      release: 0.08,
+      level: 0.18,
+    },
+  },
+  // A driven acid bass: the saw and its squelch driven into distortion, so it screams.
+  "acid-driven": {
+    name: "Driven acid",
+    group: "bass",
+    role: "bass",
+    octaves: { start: 2, min: 1, max: 3 },
+    patch: {
+      oscillators: [{ type: "sawtooth", detune: 0, ratio: 1, level: 0.9 }],
+      distortion: 0.6,
+      filter: { from: 3600, to: 300, time: 0.22, q: 16 },
+      attack: 0.003,
+      decay: 0.25,
+      sustain: 0.6,
+      release: 0.08,
+      level: 0.2,
     },
   },
   // A deep 808 bass: a sine that drops into the note with a thump, a little driven so small speakers still give a hint of it.
@@ -149,6 +260,47 @@ const DEFINITIONS = {
       level: 0.34,
     },
   },
+  // A square lead: two squares with a vibrato, hollow and singing.
+  "lead-square": {
+    name: "Square lead",
+    group: "lead",
+    role: "lead",
+    octaves: { start: 4, min: 3, max: 6 },
+    patch: {
+      oscillators: [
+        { type: "square", detune: -6, ratio: 1, level: 0.45 },
+        { type: "square", detune: 6, ratio: 1, level: 0.45 },
+      ],
+      filter: { from: 4000, to: 2600, time: 0.3, q: 1 },
+      attack: 0.01,
+      decay: 0.2,
+      sustain: 0.8,
+      release: 0.15,
+      level: 0.2,
+      vibrato: { rate: 5.5, depth: 10, delay: 0.25 },
+    },
+  },
+  // A screaming lead: saws driven into distortion through a resonant filter, with a wide vibrato.
+  "lead-scream": {
+    name: "Screaming lead",
+    group: "lead",
+    role: "lead",
+    octaves: { start: 4, min: 3, max: 6 },
+    patch: {
+      oscillators: [
+        { type: "sawtooth", detune: -5, ratio: 1, level: 0.5 },
+        { type: "sawtooth", detune: 5, ratio: 1, level: 0.5 },
+      ],
+      distortion: 0.55,
+      filter: { from: 3200, to: 2600, time: 0.2, q: 5 },
+      attack: 0.005,
+      decay: 0.2,
+      sustain: 0.85,
+      release: 0.2,
+      level: 0.2,
+      vibrato: { rate: 6, depth: 15, delay: 0.4 },
+    },
+  },
   // A short pluck: the filter snaps shut and the note dies away, even while held.
   pluck: {
     name: "Pluck",
@@ -166,6 +318,45 @@ const DEFINITIONS = {
       sustain: 0,
       release: 0.12,
       level: 0.45,
+    },
+  },
+  // A soft pluck: a triangle under a filter that closes, dull and gentle; lo-fi.
+  "pluck-soft": {
+    name: "Soft pluck",
+    group: "lead",
+    role: "lead",
+    octaves: { start: 4, min: 3, max: 6 },
+    patch: {
+      oscillators: [
+        { type: "triangle", detune: 0, ratio: 1, level: 0.8 },
+        { type: "sine", detune: 0, ratio: 2, level: 0.2, decay: 0.15 },
+      ],
+      filter: { from: 2000, to: 300, time: 0.25, q: 1 },
+      attack: 0.003,
+      decay: 0.5,
+      sustain: 0,
+      release: 0.15,
+      level: 0.47,
+    },
+  },
+  // A glass pluck: a sine with a high overtone two octaves up that dies away first; glassy and short.
+  "pluck-glass": {
+    name: "Glass pluck",
+    group: "lead",
+    role: "lead",
+    octaves: { start: 4, min: 3, max: 6 },
+    patch: {
+      oscillators: [
+        { type: "sine", detune: 0, ratio: 1, level: 0.7 },
+        { type: "sine", detune: 0, ratio: 4, level: 0.35, decay: 0.25 },
+        { type: "sine", detune: 0, ratio: 5, level: 0.1, decay: 0.08 },
+      ],
+      filter: { from: 12000, to: 12000, time: 0.1, q: 0.5 },
+      attack: 0.002,
+      decay: 0.6,
+      sustain: 0,
+      release: 0.2,
+      level: 0.39,
     },
   },
   // A supersaw: seven saws spread out of tune, for a huge, wide trance or house lead.
@@ -225,6 +416,48 @@ const DEFINITIONS = {
       level: 0.36,
     },
   },
+  // A bright electric piano: a stronger tine and a little bark, for more bite.
+  "epiano-bright": {
+    name: "Bright e-piano",
+    group: "chords",
+    role: "keys",
+    octaves: { start: 4, min: 2, max: 5 },
+    patch: {
+      oscillators: [
+        { type: "sine", detune: 0, ratio: 1, level: 0.75 },
+        { type: "sine", detune: 0, ratio: 2, level: 0.45, decay: 0.6 },
+        { type: "triangle", detune: 0, ratio: 4, level: 0.25, decay: 0.2 },
+      ],
+      distortion: 0.15,
+      filter: { from: 7000, to: 3500, time: 0.5, q: 0.5 },
+      attack: 0.002,
+      decay: 1.6,
+      sustain: 0.15,
+      release: 0.35,
+      level: 0.37,
+    },
+  },
+  // A tremolo electric piano: the soft e-piano, with its volume going up and down five times a second.
+  "epiano-tremolo": {
+    name: "Tremolo e-piano",
+    group: "chords",
+    role: "keys",
+    octaves: { start: 4, min: 2, max: 5 },
+    patch: {
+      oscillators: [
+        { type: "sine", detune: 0, ratio: 1, level: 0.8 },
+        { type: "sine", detune: 0, ratio: 2, level: 0.3, decay: 0.8 },
+        { type: "triangle", detune: 0, ratio: 4, level: 0.12, decay: 0.12 },
+      ],
+      filter: { from: 5000, to: 2500, time: 0.5, q: 0.5 },
+      attack: 0.003,
+      decay: 2.2,
+      sustain: 0.25,
+      release: 0.4,
+      level: 0.4,
+      tremolo: { rate: 5, depth: 0.5 },
+    },
+  },
   // A drawbar organ: sines at the octaves and the fifth, full volume while held, with a gentle vibrato.
   organ: {
     name: "Organ",
@@ -248,6 +481,51 @@ const DEFINITIONS = {
       vibrato: { rate: 6.2, depth: 8, delay: 0 },
     },
   },
+  // A rock organ: fuller drawbars driven into distortion, with a click as each key goes down.
+  "organ-rock": {
+    name: "Rock organ",
+    group: "chords",
+    role: "keys",
+    octaves: { start: 4, min: 2, max: 5 },
+    patch: {
+      oscillators: [
+        { type: "sine", detune: 0, ratio: 0.5, level: 0.4 },
+        { type: "sine", detune: 0, ratio: 1, level: 0.6 },
+        { type: "sine", detune: 0, ratio: 2, level: 0.5 },
+        { type: "sine", detune: 0, ratio: 3, level: 0.35 },
+      ],
+      noise: { level: 0.12, decay: 0.01 },
+      distortion: 0.4,
+      filter: { from: 5000, to: 5000, time: 0.1, q: 0.5 },
+      attack: 0.004,
+      decay: 0.1,
+      sustain: 1,
+      release: 0.06,
+      level: 0.16,
+      vibrato: { rate: 6.8, depth: 10, delay: 0 },
+    },
+  },
+  // A bubble organ: short, percussive organ chords that die away at once; the reggae "bubble".
+  "organ-bubble": {
+    name: "Bubble organ",
+    group: "chords",
+    role: "keys",
+    octaves: { start: 4, min: 2, max: 5 },
+    patch: {
+      oscillators: [
+        { type: "sine", detune: 0, ratio: 1, level: 0.6 },
+        { type: "sine", detune: 0, ratio: 2, level: 0.5 },
+        { type: "sine", detune: 0, ratio: 3, level: 0.3 },
+      ],
+      noise: { level: 0.08, decay: 0.008 },
+      filter: { from: 6000, to: 6000, time: 0.1, q: 0.5 },
+      attack: 0.003,
+      decay: 0.18,
+      sustain: 0,
+      release: 0.05,
+      level: 0.3,
+    },
+  },
   // A warm pad: three detuned saws that swell in slowly while the filter opens.
   pad: {
     name: "Pad",
@@ -265,6 +543,48 @@ const DEFINITIONS = {
       decay: 1,
       sustain: 0.85,
       release: 1.2,
+      level: 0.33,
+    },
+  },
+  // A sweep pad: the warm pad, with its filter slowly opening and closing, once every four seconds.
+  "pad-sweep": {
+    name: "Sweep pad",
+    group: "chords",
+    role: "keys",
+    octaves: { start: 3, min: 2, max: 5 },
+    patch: {
+      oscillators: [
+        { type: "sawtooth", detune: -14, ratio: 1, level: 0.35 },
+        { type: "sawtooth", detune: 0, ratio: 1, level: 0.35 },
+        { type: "sawtooth", detune: 14, ratio: 1, level: 0.35 },
+      ],
+      filter: { from: 900, to: 900, time: 0.1, q: 3 },
+      wobble: { rate: 0.25, depth: 1.5 },
+      attack: 0.5,
+      decay: 1,
+      sustain: 0.85,
+      release: 1.2,
+      level: 0.33,
+    },
+  },
+  // An air pad: detuned sines with a breath of noise, light and open.
+  "pad-air": {
+    name: "Air pad",
+    group: "chords",
+    role: "keys",
+    octaves: { start: 3, min: 2, max: 5 },
+    patch: {
+      oscillators: [
+        { type: "sine", detune: -7, ratio: 1, level: 0.4 },
+        { type: "sine", detune: 7, ratio: 1, level: 0.4 },
+        { type: "sine", detune: 0, ratio: 2, level: 0.15 },
+      ],
+      noise: { level: 0.05 },
+      filter: { from: 3000, to: 3000, time: 0.1, q: 0.7 },
+      attack: 0.8,
+      decay: 1,
+      sustain: 0.9,
+      release: 1.5,
       level: 0.33,
     },
   },
@@ -286,6 +606,40 @@ const DEFINITIONS = {
       release: 0.45,
       level: 0.28,
       vibrato: { rate: 5.5, depth: 12, delay: 0.35 },
+    },
+  },
+  // Pizzicato strings: plucked with a finger, short and round.
+  "strings-pizzicato": {
+    name: "Pizzicato strings",
+    group: "chords",
+    role: "keys",
+    octaves: { start: 4, min: 2, max: 5 },
+    patch: {
+      oscillators: [],
+      string: { level: 1, decay: 0.6, brightness: 0.45 },
+      filter: { from: 4000, to: 2000, time: 0.2, q: 0.7 },
+      attack: 0.002,
+      decay: 0.6,
+      sustain: 1,
+      release: 0.15,
+      level: 0.7,
+    },
+  },
+  // Slow strings: three saws that swell in over a second and fade out slowly; cinematic.
+  "strings-slow": {
+    name: "Slow strings",
+    group: "chords",
+    role: "keys",
+    octaves: { start: 4, min: 2, max: 5 },
+    patch: {
+      oscillators: saws([-12, 0, 12], 0.35),
+      filter: { from: 1500, to: 3000, time: 2, q: 0.7 },
+      attack: 1.2,
+      decay: 1,
+      sustain: 0.95,
+      release: 1.5,
+      level: 0.28,
+      vibrato: { rate: 5, depth: 10, delay: 1 },
     },
   },
   // A brass section: saws whose filter opens with a "bwah" on every note, and a vibrato that comes in late.
@@ -380,6 +734,48 @@ const DEFINITIONS = {
       sustain: 0,
       release: 1,
       level: 0.38,
+    },
+  },
+  // A music box: small, high metal tines, short, with an overtone a little out of tune and a tick at the start.
+  "bells-musicbox": {
+    name: "Music box",
+    group: "mallets",
+    role: "lead",
+    octaves: { start: 5, min: 4, max: 6 },
+    patch: {
+      oscillators: [
+        { type: "sine", detune: 0, ratio: 1, level: 0.6 },
+        { type: "sine", detune: 0, ratio: 4.07, level: 0.25, decay: 0.3 },
+      ],
+      noise: { level: 0.05, decay: 0.005 },
+      filter: { from: 12000, to: 12000, time: 0.1, q: 0.5 },
+      attack: 0.002,
+      decay: 0.9,
+      sustain: 0,
+      release: 0.4,
+      level: 0.5,
+    },
+  },
+  // Tubular bells: low and long, like a church bell; two fundamentals a hair apart beat slowly.
+  "bells-tubular": {
+    name: "Tubular bells",
+    group: "mallets",
+    role: "lead",
+    octaves: { start: 4, min: 3, max: 5 },
+    patch: {
+      oscillators: [
+        { type: "sine", detune: 0, ratio: 1, level: 0.4 },
+        { type: "sine", detune: 3, ratio: 1, level: 0.3 },
+        { type: "sine", detune: 0, ratio: 2, level: 0.25, decay: 3 },
+        { type: "sine", detune: 0, ratio: 3, level: 0.2, decay: 1.5 },
+        { type: "sine", detune: 0, ratio: 4.2, level: 0.12, decay: 0.6 },
+      ],
+      filter: { from: 9000, to: 9000, time: 0.1, q: 0.5 },
+      attack: 0.002,
+      decay: 5,
+      sustain: 0,
+      release: 2,
+      level: 0.35,
     },
   },
   // A marimba: a soft mallet on a wooden bar, whose overtones (two octaves up and more) die away fast.

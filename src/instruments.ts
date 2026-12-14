@@ -40,8 +40,8 @@ export function frequency(note: number): number {
 
 /**
  * How a synth sound is made: oscillators, a plucked string and noise, mixed,
- * optionally driven into distortion, then through a low-pass filter and a
- * volume envelope.
+ * optionally driven into distortion, then through a low-pass filter (which
+ * can wobble) and a volume envelope (which can have a tremolo).
  */
 export interface Patch {
   oscillators: {
@@ -80,6 +80,10 @@ export interface Patch {
   level: number;
   /** Wobbles the pitch by `depth` cents, `rate` times a second, fading in over `delay` seconds. */
   vibrato?: { rate: number; depth: number; delay: number };
+  /** Moves the filter cutoff `depth` octaves up and down from where it is, `rate` times a second: a wobble or a slow sweep. */
+  wobble?: { rate: number; depth: number };
+  /** Moves the volume up and down, `rate` times a second; at `depth` 1 it dips to silence, at 0 it stays still. */
+  tremolo?: { rate: number; depth: number };
   /** Effects the player added, 0..1: saturation, and how much goes to the reverb and the delay. None when left out. */
   drive?: number;
   reverb?: number;
@@ -96,4 +100,12 @@ export function envelopeAt(patch: Patch, elapsed: number): number {
   if (elapsed <= 0) return 0;
   if (elapsed < patch.attack) return elapsed / patch.attack;
   return patch.sustain + (1 - patch.sustain) * Math.exp(-(elapsed - patch.attack) / (patch.decay / 3));
+}
+
+/**
+ * The tremolo as a gain that a sine moves: it sits at `base` and swings
+ * `swing` up and down, so the volume goes between 1 - depth and 1.
+ */
+export function tremoloGain(depth: number): { base: number; swing: number } {
+  return { base: 1 - depth / 2, swing: depth / 2 };
 }

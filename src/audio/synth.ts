@@ -1,14 +1,15 @@
 // One synth note in Web Audio: oscillators, a plucked string and noise are
 // mixed, driven into the sound's own distortion if it has one, and go through
-// a low-pass filter, the player's Drive (if given) and a volume envelope. It
+// a low-pass filter, the player's Drive (if given), a tremolo (if the sound
+// has one) and a volume envelope. It
 // sounds until it is released; then it fades out over the release time.
 
-import { envelopeAt, frequency, type Patch } from "../instruments";
+import { envelopeAt, frequency, tremoloGain, type Patch } from "../instruments";
 import { driveCurve } from "./effects";
 import { pluckedString } from "./string";
 
 export interface SynthNodes {
-  /** What makes the sound, and the vibrato: to stop once the note has faded. The first one ends last. */
+  /** What makes the sound, and the vibrato, wobble and tremolo: to stop once the note has faded. The first one ends last. */
   sources: AudioScheduledSourceNode[];
   filter: BiquadFilterNode;
   envelope: GainNode;
@@ -158,12 +159,39 @@ export function startSynth(
     sources.push(lfo);
   }
 
-  if (drive) {
-    filter.connect(drive).connect(envelope);
-    all.push(drive);
-  } else {
-    filter.connect(envelope);
+  if (patch.wobble) {
+    // A slow oscillator moves the filter's cutoff, in cents: 1200 is an octave.
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = patch.wobble.rate;
+    const amount = ctx.createGain();
+    amount.gain.value = patch.wobble.depth * 1200;
+    lfo.connect(amount).connect(filter.detune);
+    lfo.start(time);
+    all.push(lfo, amount);
+    sources.push(lfo);
   }
+
+  let chain: AudioNode = filter;
+  if (drive) {
+    chain = chain.connect(drive);
+    all.push(drive);
+  }
+  if (patch.tremolo) {
+    // A slow oscillator moves a gain just in front of the envelope.
+    const { base, swing } = tremoloGain(patch.tremolo.depth);
+    const tremolo = ctx.createGain();
+    tremolo.gain.value = base;
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = patch.tremolo.rate;
+    const amount = ctx.createGain();
+    amount.gain.value = swing;
+    lfo.connect(amount).connect(tremolo.gain);
+    lfo.start(time);
+    chain = chain.connect(tremolo);
+    all.push(lfo, amount, tremolo);
+    sources.push(lfo);
+  }
+  chain.connect(envelope);
   envelope.connect(out);
   return { sources, filter, envelope, all, start: time, peak };
 }
@@ -173,9 +201,13 @@ export function releaseSynth(nodes: SynthNodes, patch: Patch, at: number): void 
   const gain = nodes.envelope.gain;
   // Drops what was still planned after `at`, and holds the volume the note has
   // reached then, so a note let go during a slow attack fades from there
-  // instead of staying silent.
+  // instead of staying silent. Cancelling also drops an attack that ends after
+  // `at`, so it is put back up to `at`: a note the loop books ahead, shorter
+  // than its attack, still swells in instead of waiting silently for `at`.
+  const reached = nodes.peak * envelopeAt(patch, at - nodes.start);
   gain.cancelScheduledValues(at);
-  gain.setValueAtTime(nodes.peak * envelopeAt(patch, at - nodes.start), at);
+  if (at < nodes.start + patch.attack) gain.linearRampToValueAtTime(reached, at);
+  else gain.setValueAtTime(reached, at);
   gain.setTargetAtTime(0, at, patch.release / 4);
   for (const source of nodes.sources) source.stop(at + patch.release * 1.5);
 }
