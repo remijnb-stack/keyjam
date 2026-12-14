@@ -37,6 +37,9 @@ export function parseKit(value: unknown): Kit {
       tone: num(saved.tone, fallback.tone),
       length: num(saved.length, fallback.length),
       volume: num(saved.volume, fallback.volume),
+      drive: num(saved.drive, fallback.drive),
+      reverb: num(saved.reverb, fallback.reverb),
+      delay: num(saved.delay, fallback.delay),
     };
     kit[padId] = cleanSettings(sound) ?? fallback;
   }
@@ -62,6 +65,9 @@ export function parseInstruments(value: unknown): Instruments {
       attack: num(saved.attack, made.attack),
       release: num(saved.release, made.release),
       volume: num(saved.volume, made.volume),
+      drive: num(saved.drive, made.drive),
+      reverb: num(saved.reverb, made.reverb),
+      delay: num(saved.delay, made.delay),
     });
   }
   return instruments;

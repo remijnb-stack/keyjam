@@ -48,8 +48,23 @@ describe("synth settings", () => {
   });
 
   it("sets attack and release, and scales the volume around the sound as made", () => {
-    const shaped = shapePatch(SYNTH_SOUNDS.pad.patch, { tone: 0.5, attack: 1.5, release: 3, volume: 0.4 });
+    const shaped = shapePatch(SYNTH_SOUNDS.pad.patch, { tone: 0.5, attack: 1.5, release: 3, volume: 0.4, drive: 0, reverb: 0, delay: 0 });
     expect(shaped).toMatchObject({ attack: 1.5, release: 3, level: SYNTH_SOUNDS.pad.patch.level / 2 });
+  });
+
+  it("adds drive and reverb only when they're turned up", () => {
+    const lead = SYNTH_SOUNDS.lead.patch;
+    const shaped = shapePatch(lead, { ...DEFAULT_INSTRUMENTS.lead, drive: 0.6, reverb: 0.3, delay: 0.5 });
+    expect(shaped).toMatchObject({ drive: 0.6, reverb: 0.3, delay: 0.5 });
+    expect(shapePatch(lead, DEFAULT_INSTRUMENTS.lead)).not.toHaveProperty("drive");
+    expect(shapePatch(lead, DEFAULT_INSTRUMENTS.lead)).not.toHaveProperty("reverb");
+    expect(shapePatch(lead, DEFAULT_INSTRUMENTS.lead)).not.toHaveProperty("delay");
+  });
+
+  it("keeps a sound's own distortion apart from the player's Drive", () => {
+    const overdrive = SYNTH_SOUNDS["guitar-overdrive"].patch;
+    const shaped = shapePatch(overdrive, { ...defaultSynthSettings("guitar-overdrive"), drive: 0.4 });
+    expect(shaped).toMatchObject({ distortion: overdrive.distortion, drive: 0.4 });
   });
 
   it("plays the instrument's chosen sound", () => {
@@ -58,14 +73,19 @@ describe("synth settings", () => {
   });
 
   it("clamps settings to their ranges, and replaces what isn't a number with the sound as made", () => {
-    expect(cleanSynthSettings("lead", { sound: "lead", tone: 2, attack: 0, release: 99, volume: -1 })).toEqual({
+    expect(
+      cleanSynthSettings("lead", { sound: "lead", tone: 2, attack: 0, release: 99, volume: -1, drive: 5, reverb: -1, delay: 2 }),
+    ).toEqual({
       sound: "lead",
       tone: 1,
       attack: ATTACK_RANGE.min,
       release: RELEASE_RANGE.max,
       volume: 0,
+      drive: 1,
+      reverb: 0,
+      delay: 1,
     });
-    const broken = { sound: "marimba" as const, tone: NaN, attack: NaN, release: Infinity, volume: NaN };
+    const broken = { sound: "marimba" as const, tone: NaN, attack: NaN, release: Infinity, volume: NaN, drive: NaN, reverb: NaN, delay: NaN };
     expect(cleanSynthSettings("pad", broken)).toEqual(defaultSynthSettings("marimba"));
   });
 
@@ -76,14 +96,17 @@ describe("synth settings", () => {
 });
 
 describe("switching sounds", () => {
-  it("keeps Tone and Volume, and takes Attack and Release from the new sound", () => {
-    const shaped = { sound: "pad" as const, tone: 0.3, attack: 1.2, release: 3, volume: 0.6 };
+  it("keeps Tone, Volume and the effects, and takes Attack and Release from the new sound", () => {
+    const shaped = { sound: "pad" as const, tone: 0.3, attack: 1.2, release: 3, volume: 0.6, drive: 0.2, reverb: 0.5, delay: 0.1 };
     expect(withSound(shaped, "marimba")).toEqual({
       sound: "marimba",
       tone: 0.3,
       attack: SYNTH_SOUNDS.marimba.patch.attack,
       release: SYNTH_SOUNDS.marimba.patch.release,
       volume: 0.6,
+      drive: 0.2,
+      reverb: 0.5,
+      delay: 0.1,
     });
   });
 

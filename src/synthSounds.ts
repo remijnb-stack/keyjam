@@ -101,13 +101,13 @@ const DEFINITIONS = {
     patch: {
       oscillators: [{ type: "sine", detune: 0, ratio: 1, level: 1 }],
       pitchDrop: { semitones: 12, time: 0.07 },
-      drive: 2.5,
+      distortion: 0.25,
       filter: { from: 2400, to: 1400, time: 0.2, q: 0.5 },
       attack: 0.002,
       decay: 2.5,
       sustain: 0.3,
       release: 0.25,
-      level: 0.45,
+      level: 0.62,
     },
   },
   // A Reese bass: two saws a little out of tune with each other, so the low end slowly churns; for breakbeat and drum & bass.
@@ -352,13 +352,13 @@ const DEFINITIONS = {
     patch: {
       oscillators: [],
       string: { level: 1, decay: 6, brightness: 0.75 },
-      drive: 7,
+      distortion: 0.5,
       filter: { from: 3500, to: 3000, time: 0.2, q: 1 },
       attack: 0.002,
       decay: 1,
       sustain: 1,
       release: 0.2,
-      level: 0.16,
+      level: 0.28,
     },
   },
   // Bells: sines at a bell's out-of-tune partials; the high ones die away first.

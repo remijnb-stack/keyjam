@@ -14,6 +14,12 @@ export interface SoundSettings {
   length: number;
   /** 0..1. */
   volume: number;
+  /** Saturation, 0..1; 0 leaves the sound clean. */
+  drive: number;
+  /** How much goes to the shared reverb, 0..1. */
+  reverb: number;
+  /** How much goes to the shared delay (echoes on the beat), 0..1. */
+  delay: number;
 }
 
 export const PITCH_RANGE = 12;
@@ -31,6 +37,9 @@ export function cleanSettings(settings: SoundSettings): SoundSettings | null {
     tone: clamp(settings.tone, 0, 1),
     length: clamp(settings.length, MIN_LENGTH, 1),
     volume: clamp(settings.volume, 0, 1),
+    drive: clamp(settings.drive, 0, 1),
+    reverb: clamp(settings.reverb, 0, 1),
+    delay: clamp(settings.delay, 0, 1),
   };
 }
 

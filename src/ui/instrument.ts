@@ -1,7 +1,8 @@
 // The Sound block in piano mode: pick the sound the chosen instrument plays,
-// grouped by kind, and shape it with Tone, Attack, Release and Volume.
-// Settings belong to the instrument, so notes already recorded follow them.
-// Reset puts the instrument back to the sound it's named after, as made.
+// grouped by kind, and shape it with Tone, Attack, Release, Volume, Drive,
+// Reverb and Delay. Settings belong to the instrument, so notes already
+// recorded follow them. Reset puts the instrument back to the sound it's
+// named after, as made.
 
 import type { InstrumentId } from "../instruments";
 import {
@@ -83,6 +84,9 @@ export class InstrumentPanel {
       this.slider("attack", "Attack", log(ATTACK_RANGE.min, ATTACK_RANGE.max)),
       this.slider("release", "Release", log(RELEASE_RANGE.min, RELEASE_RANGE.max)),
       this.slider("volume", "Volume", linear(percent)),
+      this.slider("drive", "Drive", linear(percent)),
+      this.slider("reverb", "Reverb", linear(percent)),
+      this.slider("delay", "Delay", linear(percent)),
     ];
 
     this.el = h(

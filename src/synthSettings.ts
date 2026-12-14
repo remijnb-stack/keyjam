@@ -1,7 +1,8 @@
 // How the player has set up each instrument in piano mode: the sound it
-// plays, and its Tone, Attack, Release and Volume. Pure, so the mapping from
-// settings to a synth patch can be tested. Like a pad's sound, the settings
-// belong to the instrument, so notes already recorded follow them.
+// plays, and its Tone, Attack, Release, Volume, Drive, Reverb and Delay.
+// Pure, so the mapping from settings to a synth patch can be tested. Like a
+// pad's sound, the settings belong to the instrument, so notes already
+// recorded follow them.
 
 import { INSTRUMENT_IDS, type InstrumentId, type Patch, type SoundRole } from "./instruments";
 import { isSynthSound, madeSound, SYNTH_SOUNDS, type SynthSoundId } from "./synthSounds";
@@ -17,6 +18,12 @@ export interface SynthSettings {
   release: number;
   /** 0..1; 0.8 is the sound as made, so there is a little room to go louder. */
   volume: number;
+  /** Saturation, 0..1, on top of the sound; 0 is the sound as made. */
+  drive: number;
+  /** How much goes to the shared reverb, 0..1. */
+  reverb: number;
+  /** How much goes to the shared delay (echoes on the beat), 0..1. */
+  delay: number;
 }
 
 /** Every instrument's settings, by instrument. */
@@ -30,10 +37,10 @@ const TONE_OCTAVES = 2;
 /** The filter stays inside what we can hear. */
 const CUTOFF = { min: 30, max: 20_000 };
 
-/** A sound as it was made. */
+/** A sound as it was made, without effects. */
 export function defaultSynthSettings(sound: SynthSoundId): SynthSettings {
   const { patch } = SYNTH_SOUNDS[sound];
-  return { sound, tone: 0.5, attack: patch.attack, release: patch.release, volume: DESIGNED_VOLUME };
+  return { sound, tone: 0.5, attack: patch.attack, release: patch.release, volume: DESIGNED_VOLUME, drive: 0, reverb: 0, delay: 0 };
 }
 
 /** Every instrument playing the sound it's named after, as made. */
@@ -46,9 +53,10 @@ export function copyInstruments(instruments: Instruments): Instruments {
 }
 
 /**
- * Switches an instrument to another sound. Tone and Volume stay, as they are
- * relative to how a sound was made; Attack and Release are times, so they
- * come from the new sound (a pad's slow swell would smear a marimba).
+ * Switches an instrument to another sound. Tone, Volume and the effects
+ * stay, as they are relative to how a sound was made; Attack and Release are
+ * times, so they come from the new sound (a pad's slow swell would smear a
+ * marimba).
  */
 export function withSound(settings: SynthSettings, sound: SynthSoundId): SynthSettings {
   const made = defaultSynthSettings(sound);
@@ -72,6 +80,9 @@ export function cleanSynthSettings(instrument: InstrumentId, settings: SynthSett
     attack: clamp(valid(settings.attack, made.attack), ATTACK_RANGE.min, ATTACK_RANGE.max),
     release: clamp(valid(settings.release, made.release), RELEASE_RANGE.min, RELEASE_RANGE.max),
     volume: clamp(valid(settings.volume, made.volume), 0, 1),
+    drive: clamp(valid(settings.drive, made.drive), 0, 1),
+    reverb: clamp(valid(settings.reverb, made.reverb), 0, 1),
+    delay: clamp(valid(settings.delay, made.delay), 0, 1),
   };
 }
 
@@ -90,6 +101,10 @@ export function shapePatch(patch: Patch, settings: Omit<SynthSettings, "sound">)
     attack: settings.attack,
     release: settings.release,
     level: patch.level * (settings.volume / DESIGNED_VOLUME),
+    // Left out at 0, so an instrument as made is exactly its patch.
+    ...(settings.drive > 0 && { drive: settings.drive }),
+    ...(settings.reverb > 0 && { reverb: settings.reverb }),
+    ...(settings.delay > 0 && { delay: settings.delay }),
   };
 }
 

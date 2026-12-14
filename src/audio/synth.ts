@@ -1,10 +1,10 @@
 // One synth note in Web Audio: oscillators, a plucked string and noise are
-// mixed, driven into distortion if the patch asks for it, and go through a
-// low-pass filter and a volume envelope. It sounds until it is released; then
-// it fades out over the release time.
+// mixed, driven into the sound's own distortion if it has one, and go through
+// a low-pass filter, the player's Drive (if given) and a volume envelope. It
+// sounds until it is released; then it fades out over the release time.
 
 import { envelopeAt, frequency, type Patch } from "../instruments";
-import { driveCurve } from "./softClip";
+import { driveCurve } from "./effects";
 import { pluckedString } from "./string";
 
 export interface SynthNodes {
@@ -47,14 +47,34 @@ function noiseBuffer(ctx: BaseAudioContext): AudioBuffer {
   return buffer;
 }
 
+/** Distortion curves by amount, made once each. */
+const distortions = new Map<number, Float32Array<ArrayBuffer>>();
+
+function distortionCurve(amount: number): Float32Array<ArrayBuffer> {
+  let curve = distortions.get(amount);
+  if (!curve) {
+    curve = driveCurve(amount);
+    distortions.set(amount, curve);
+  }
+  return curve;
+}
+
 function toBuffer(ctx: BaseAudioContext, data: Float32Array<ArrayBuffer>): AudioBuffer {
   const buffer = ctx.createBuffer(1, data.length, ctx.sampleRate);
   buffer.copyToChannel(data, 0);
   return buffer;
 }
 
-/** Starts a note at `time` (audio clock) and connects it to `out`. */
-export function startSynth(ctx: BaseAudioContext, out: AudioNode, patch: Patch, note: number, time: number, velocity: number): SynthNodes {
+/** Starts a note at `time` (audio clock) and connects it to `out`, through `drive` if given. */
+export function startSynth(
+  ctx: BaseAudioContext,
+  out: AudioNode,
+  patch: Patch,
+  note: number,
+  time: number,
+  velocity: number,
+  drive?: WaveShaperNode,
+): SynthNodes {
   const filter = ctx.createBiquadFilter();
   filter.type = "lowpass";
   filter.Q.value = patch.filter.q;
@@ -70,9 +90,9 @@ export function startSynth(ctx: BaseAudioContext, out: AudioNode, patch: Patch, 
   const all: AudioNode[] = [filter, envelope];
   // Everything that sounds goes into the mix: the filter, or the distortion in front of it.
   let mix: AudioNode = filter;
-  if (patch.drive) {
+  if (patch.distortion) {
     const shaper = ctx.createWaveShaper();
-    shaper.curve = driveCurve(patch.drive);
+    shaper.curve = distortionCurve(patch.distortion);
     shaper.oversample = "2x";
     shaper.connect(filter);
     all.push(shaper);
@@ -138,7 +158,13 @@ export function startSynth(ctx: BaseAudioContext, out: AudioNode, patch: Patch, 
     sources.push(lfo);
   }
 
-  filter.connect(envelope).connect(out);
+  if (drive) {
+    filter.connect(drive).connect(envelope);
+    all.push(drive);
+  } else {
+    filter.connect(envelope);
+  }
+  envelope.connect(out);
   return { sources, filter, envelope, all, start: time, peak };
 }
 

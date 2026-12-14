@@ -62,8 +62,12 @@ export interface Patch {
   string?: { level: number; decay: number; brightness: number };
   /** White noise mixed in: breath, or the click of a mallet. Fades out in about `decay` seconds if set. */
   noise?: { level: number; decay?: number };
-  /** Drives the mix into distortion before the filter: 1 is barely, 8 is heavy. */
-  drive?: number;
+  /**
+   * Distortion built into the sound, 0..1, before the filter (as an amp in
+   * front of a speaker): the same curve as the player's Drive, which comes
+   * after the filter and adds to it.
+   */
+  distortion?: number;
   /** The pitch starts `semitones` higher and falls to the note in about `time` seconds: an 808's thump. */
   pitchDrop?: { semitones: number; time: number };
   /** Filter cutoff in Hz: starts at `from` and moves to `to` in about `time` seconds. */
@@ -76,6 +80,10 @@ export interface Patch {
   level: number;
   /** Wobbles the pitch by `depth` cents, `rate` times a second, fading in over `delay` seconds. */
   vibrato?: { rate: number; depth: number; delay: number };
+  /** Effects the player added, 0..1: saturation, and how much goes to the reverb and the delay. None when left out. */
+  drive?: number;
+  reverb?: number;
+  delay?: number;
 }
 
 /**

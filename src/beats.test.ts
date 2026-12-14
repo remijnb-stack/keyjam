@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { type Beat, BEATS, beatLoop, beatSlug, beatTitle } from "./beats";
-import { DEFAULT_KIT } from "./kit";
+import { type Beat, BEATS, beatLoop, beatSlug, beatTitle, currentSends, withSends } from "./beats";
+import { DEFAULT_KIT, type Kit } from "./kit";
 import { SCALE_BY_ID } from "./scales";
+import { DEFAULT_INSTRUMENTS } from "./synthSettings";
 import { parseLoop } from "./storage";
 import { madeSound, SYNTH_SOUNDS } from "./synthSounds";
 
@@ -94,7 +95,7 @@ describe("the built-in beats", () => {
   const byGenre = (genre: string) => BEATS.filter((beat) => beat.genre === genre);
   const soundsOf = (beat: Beat) => new Set(beat.layers.flatMap((layer) => ("sound" in layer ? [layer.sound] : [])));
 
-  it("has three of each of the seven genres, with a title to show on hover", () => {
+  it("has three of each of the eight genres, with a title to show on hover", () => {
     expect(BEATS.map(beatTitle)).toEqual([
       "House 1", "House 2", "House 3",
       "Techno 1", "Techno 2", "Techno 3",
@@ -103,6 +104,7 @@ describe("the built-in beats", () => {
       "Electro 1", "Electro 2", "Electro 3",
       "Breakbeat 1", "Breakbeat 2", "Breakbeat 3",
       "Reggae 1 – One drop", "Reggae 2 – Rockers", "Reggae 3 – Steppers",
+      "Dub 1 – One drop", "Dub 2 – Rockers", "Dub 3 – Steppers",
     ]);
     expect(beatSlug(BEATS[19])).toBe("reggae-2-rockers");
     expect(beatSlug(BEATS[6])).toBe("hip-hop-1");
@@ -110,7 +112,7 @@ describe("the built-in beats", () => {
 
   it("plays each genre at its own tempo", () => {
     const tempos = Object.fromEntries(BEATS.map((beat) => [beat.genre, beat.bpm]));
-    expect(tempos).toEqual({ House: 124, Techno: 130, "Hip-hop": 90, Trap: 140, Electro: 125, Breakbeat: 130, Reggae: 152 });
+    expect(tempos).toEqual({ House: 124, Techno: 130, "Hip-hop": 90, Trap: 140, Electro: 125, Breakbeat: 130, Reggae: 152, Dub: 72 });
     for (const genre of Object.keys(tempos)) expect(new Set(byGenre(genre).map((beat) => beat.bpm)).size).toBe(1);
   });
 
@@ -176,6 +178,7 @@ describe("the built-in beats", () => {
       "Hip-hop": [["epiano", "bass"]],
       Trap: [["sub", "bells"]],
       Reggae: [["epiano", "bass"]],
+      Dub: [["epiano", "sub"]],
       Electro: [["bass", "strings"], ["bass", "pad"], ["acid", "strings"], ["acid", "pad"]],
       Breakbeat: [["bass", "strings"], ["bass", "pad"], ["acid", "strings"], ["acid", "pad"]],
     };
@@ -205,5 +208,55 @@ describe("the built-in beats", () => {
       expect(claps.length, beatTitle(beat)).toBeGreaterThan(0);
       expect(claps.every((h) => h.beat % 4 === 2), beatTitle(beat)).toBe(true);
     }
+  });
+
+  it("leaves the effects alone, except in Dub, which echoes", () => {
+    for (const beat of BEATS) expect(beat.effects !== undefined, beatTitle(beat)).toBe(beat.genre === "Dub");
+    for (const beat of byGenre("Dub")) {
+      const pads = new Set(beatLoop(beat).layers.flatMap((l) => l.hits.map((h) => h.pad)));
+      const sounds = soundsOf(beat);
+      const { pads: padSends = {}, instruments = {} } = beat.effects!;
+      expect(Object.values(padSends).some((s) => (s.delay ?? 0) > 0), beatTitle(beat)).toBe(true);
+      // Only on what the beat plays, and the bass stays dry.
+      for (const pad of Object.keys(padSends)) expect(pads.has(pad), `${beatTitle(beat)}: ${pad}`).toBe(true);
+      for (const sound of Object.keys(instruments)) expect(sounds.has(sound as never), `${beatTitle(beat)}: ${sound}`).toBe(true);
+      expect(instruments).not.toHaveProperty("sub");
+      for (const s of [...Object.values(padSends), ...Object.values(instruments)]) {
+        for (const amount of Object.values(s)) expect(amount).toBeGreaterThan(0), expect(amount).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it("drops dub's kick on beat 3 for the one drop, like reggae's", () => {
+    const [oneDrop] = byGenre("Dub");
+    const kicks = beatLoop(oneDrop).layers.flatMap((l) => l.hits).filter((h) => h.pad === "kick");
+    expect(kicks.map((h) => h.beat % 4)).toEqual([2, 2]);
+  });
+});
+
+describe("a beat's effects", () => {
+  const effects = { pads: { rim: { delay: 0.5, reverb: 0.3 } }, instruments: { epiano: { delay: 0.4 } } };
+
+  it("sets only the sends it names, and leaves the sound otherwise as it was", () => {
+    const kit: Kit = { ...DEFAULT_KIT, rim: { ...DEFAULT_KIT.rim, pitch: 3, delay: 0.1 } };
+    const set = withSends(kit, DEFAULT_INSTRUMENTS, effects);
+    expect(set.kit.rim).toEqual({ ...kit.rim, delay: 0.5, reverb: 0.3 });
+    expect(set.kit.kick).toBe(kit.kick);
+    expect(set.instruments.epiano).toEqual({ ...DEFAULT_INSTRUMENTS.epiano, delay: 0.4 });
+    expect(kit.rim.delay).toBe(0.1);
+  });
+
+  it("can put back what it changed", () => {
+    const kit: Kit = { ...DEFAULT_KIT, rim: { ...DEFAULT_KIT.rim, delay: 0.1, reverb: 0.2 } };
+    const before = currentSends(kit, DEFAULT_INSTRUMENTS, effects);
+    expect(before).toEqual({ pads: { rim: { delay: 0.1, reverb: 0.2 } }, instruments: { epiano: { delay: 0 } } });
+    const set = withSends(kit, DEFAULT_INSTRUMENTS, effects);
+    const back = withSends(set.kit, set.instruments, before);
+    expect(back.kit).toEqual(kit);
+    expect(back.instruments).toEqual(DEFAULT_INSTRUMENTS);
+  });
+
+  it("skips pads that don't exist", () => {
+    expect(withSends(DEFAULT_KIT, DEFAULT_INSTRUMENTS, { pads: { kazoo: { delay: 1 } } }).kit).not.toHaveProperty("kazoo");
   });
 });

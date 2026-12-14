@@ -530,6 +530,16 @@ describe("loading a beat", () => {
     expect(looper.position(DOWNBEAT + 8)).toEqual({ kind: "loop", beat: 1, cycle: 2 });
   });
 
+  it("undo puts back what else picking the beat changed, once", () => {
+    const looper = loopWithLayer();
+    let putBack = 0;
+    looper.replaceLoop(beat(), DOWNBEAT + 6, A_MINOR, () => putBack++);
+    expect(putBack).toBe(0);
+    looper.undo(DOWNBEAT + 7);
+    looper.undo(DOWNBEAT + 7);
+    expect(putBack).toBe(1);
+  });
+
   it("leaves tempo and metronome alone when undoing anything else", () => {
     const looper = loopWithLayer();
     looper.replaceLoop(beat(), DOWNBEAT + 6, A_MINOR);
