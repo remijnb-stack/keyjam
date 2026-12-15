@@ -2,7 +2,15 @@
 // Timers in the browser are jittery; the audio clock isn't. So a timer wakes
 // up often and books everything due in the next ~120 ms at its exact time.
 
-import type { LoopEvent, Looper } from "../looper/looper";
+import type { LoopEvent } from "../looper/looper";
+
+/** What the scheduler plays from: the looper, or the song player. Beats count from its start. */
+export interface Playable {
+  readonly running: boolean;
+  beatAt(time: number): number;
+  timeAt(beat: number): number;
+  eventsBetween(from: number, to: number): LoopEvent[];
+}
 
 const TICK_MS = 25;
 const LOOKAHEAD = 0.12;
@@ -14,7 +22,7 @@ export class Scheduler {
   private bookedTo: number | null = null;
 
   constructor(
-    private readonly looper: Looper,
+    private readonly looper: Playable,
     private readonly clock: () => number,
     private readonly onEvent: (event: LoopEvent, time: number) => void,
   ) {}

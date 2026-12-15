@@ -14,6 +14,7 @@ import {
   rename,
 } from "./projects";
 import { DEFAULT_KEY } from "./scales";
+import { place } from "./song";
 import { parseSession } from "./storage";
 
 const G_MAJOR = { root: 7, scale: "major" as const };
@@ -51,7 +52,7 @@ describe("projects", () => {
     const [project] = store.projects;
     expect(project).toMatchObject({ name: "My project", bpm: 100, open: 0 });
     expect(project.kit).toBe(session.kit);
-    expect(project.blocks[0]).toEqual({ name: "Block 1", loop: session.loop, key: G_MAJOR });
+    expect(project.blocks[0]).toEqual({ id: 1, name: "Block 1", loop: session.loop, key: G_MAJOR });
   });
 
   it("with no loop from before, the first block is empty", () => {
@@ -106,7 +107,8 @@ describe("projects", () => {
 
   it("reads projects back unchanged", () => {
     const project = newProject("Song", 120);
-    project.blocks[0] = { name: "Intro", loop: recordedLoop(), key: G_MAJOR };
+    project.blocks[0] = { id: 1, name: "Intro", loop: recordedLoop(), key: G_MAJOR };
+    place(project.song, 1, 2, 3, 5);
     addBlock(project);
     const store: ProjectStore = { projects: [newProject("Other"), project], current: 1 };
     expect(parseProjects(JSON.stringify(store), fallback)).toEqual(store);
@@ -134,5 +136,34 @@ describe("projects", () => {
     expect(read.projects[0].blocks.map((b) => b.name)).toEqual(["A"]);
     expect(read.projects[0].blocks[0].key).toEqual(DEFAULT_KEY);
     expect(read.projects[1].blocks.map((b) => b.name)).toEqual(["Block 1"]);
+  });
+
+  it("gives blocks from before the timeline an id, and drops placements of blocks that are gone", () => {
+    const read = parseProjects(
+      JSON.stringify({
+        current: 0,
+        projects: [
+          {
+            name: "Song",
+            blocks: [{ name: "A", loop: recordedLoop() }, { id: 1, name: "B", loop: recordedLoop() }],
+            song: { placements: [{ id: 1, block: 1, track: 0, bar: 0, bars: 2 }, { id: 2, block: 9, track: 1, bar: 0, bars: 2 }] },
+          },
+        ],
+      }),
+      fallback,
+    );
+    const [project] = read.projects;
+    expect(project.blocks.map((b) => b.id)).toEqual([2, 1]);
+    expect(project.song.placements.map((p) => p.id)).toEqual([1]);
+  });
+
+  it("deleting a block takes it off the timeline", () => {
+    const project = newProject("Song");
+    const second = addBlock(project, 4);
+    expect(second.loop.bars).toBe(4);
+    place(project.song, second.id, 0, 0, 4);
+    place(project.song, project.blocks[0].id, 1, 0, 2);
+    removeBlock(project, 1);
+    expect(project.song.placements.map((p) => p.block)).toEqual([project.blocks[0].id]);
   });
 });

@@ -21,6 +21,7 @@ export type Action =
   | { type: "clear" }
   | { type: "metronome" }
   | { type: "beats" }
+  | { type: "delete" }
   | { type: "tempo"; delta: number }
   | { type: "transpose"; semitones: number };
 
@@ -82,6 +83,8 @@ export function actionForKey(
       return { type: "play" };
     case "Backspace":
       return { type: "dropLast" };
+    case "Delete":
+      return { type: "delete" };
     case "Escape":
       return { type: "clear" };
     case "KeyM":

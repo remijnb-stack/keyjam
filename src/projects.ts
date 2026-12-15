@@ -13,6 +13,7 @@ import type { SavedLoop } from "./looper/looper";
 import { MAX_BPM, MIN_BPM } from "./looper/looper";
 import { cleanName } from "./myBeats";
 import { DEFAULT_KEY } from "./scales";
+import { emptySong, parseSong, removeBlockFrom, type Song } from "./song";
 import { parseInstruments, parseKit, parseLoop, type Session } from "./storage";
 import { copyInstruments, DEFAULT_INSTRUMENTS, type Instruments } from "./synthSettings";
 
@@ -20,6 +21,8 @@ const KEY = "keyjam.projects.v1";
 const DEFAULT_BPM = 90;
 
 export interface Block {
+  /** Never changes and never repeats within a project; the song refers to blocks by it. */
+  id: number;
   name: string;
   loop: SavedLoop;
   /** The piano's root and scale while this block is open. */
@@ -36,6 +39,8 @@ export interface Project {
   blocks: Block[];
   /** Index of the block Drums and Piano edit. */
   open: number;
+  /** The blocks placed on the timeline. */
+  song: Song;
 }
 
 export interface ProjectStore {
@@ -61,8 +66,13 @@ export function emptyLoop(bpm: number): SavedLoop {
   return { bpm, bars: 2, quantize: true, metronome: true, nextNumber: 1, layers: [] };
 }
 
-export function emptyBlock(name: string, bpm: number, key: MusicalKey = DEFAULT_KEY): Block {
-  return { name, loop: emptyLoop(bpm), key: { ...key } };
+export function emptyBlock(id: number, name: string, bpm: number, key: MusicalKey = DEFAULT_KEY): Block {
+  return { id, name, loop: emptyLoop(bpm), key: { ...key } };
+}
+
+/** An id no block in the project has. */
+export function nextBlockId(project: Pick<Project, "blocks">): number {
+  return Math.max(0, ...project.blocks.map((b) => b.id)) + 1;
 }
 
 /** A new project: the default kit and instrument sounds, and one empty block. */
@@ -72,8 +82,9 @@ export function newProject(name: string, bpm = DEFAULT_BPM): Project {
     bpm,
     kit: copyKit(DEFAULT_KIT),
     instruments: copyInstruments(DEFAULT_INSTRUMENTS),
-    blocks: [emptyBlock("Block 1", bpm)],
+    blocks: [emptyBlock(1, "Block 1", bpm)],
     open: 0,
+    song: emptySong(),
   };
 }
 
@@ -83,26 +94,38 @@ export function newProject(name: string, bpm = DEFAULT_BPM): Project {
  */
 export function firstStore(session: Session, key: MusicalKey): ProjectStore {
   const bpm = session.loop?.bpm ?? DEFAULT_BPM;
-  const block: Block = { name: "Block 1", loop: session.loop ?? emptyLoop(bpm), key: { ...key } };
-  const project: Project = { name: "My project", bpm, kit: session.kit, instruments: session.instruments, blocks: [block], open: 0 };
+  const block: Block = { id: 1, name: "Block 1", loop: session.loop ?? emptyLoop(bpm), key: { ...key } };
+  const project: Project = {
+    name: "My project",
+    bpm,
+    kit: session.kit,
+    instruments: session.instruments,
+    blocks: [block],
+    open: 0,
+    song: emptySong(),
+  };
   return { projects: [project], current: 0 };
 }
 
-/** Adds an empty block at the end, in the key of the open one, and opens it. */
-export function addBlock(project: Project): Block {
-  const block = emptyBlock(freeName("Block", project.blocks), project.bpm, project.blocks[project.open]?.key);
+/** Adds an empty block of `bars` bars at the end, in the key of the open one, and opens it. */
+export function addBlock(project: Project, bars: SavedLoop["bars"] = 2): Block {
+  const block = emptyBlock(nextBlockId(project), freeName("Block", project.blocks), project.bpm, project.blocks[project.open]?.key);
+  block.loop.bars = bars;
   project.blocks.push(block);
   project.open = project.blocks.length - 1;
   return block;
 }
 
 /**
- * Removes a block; the last one can't go. When it was open, the block before
- * it opens (the next one for the first). False when refused.
+ * Removes a block, and takes it off the timeline; the last one can't go. When
+ * it was open, the block before it opens (the next one for the first). False
+ * when refused.
  */
 export function removeBlock(project: Project, index: number): boolean {
-  if (project.blocks.length <= 1 || !project.blocks[index]) return false;
+  const block = project.blocks[index];
+  if (project.blocks.length <= 1 || !block) return false;
   project.blocks.splice(index, 1);
+  removeBlockFrom(project.song, block.id);
   if (project.open > index || project.open >= project.blocks.length) project.open = Math.max(0, project.open - 1);
   return true;
 }
@@ -147,11 +170,16 @@ function parseProject(value: unknown): Project | null {
     const blockName = cleanName(entry.name);
     const loop = parseLoop(entry.loop);
     if (!blockName || !loop || blocks.some((b) => sameName(b.name, blockName))) continue;
-    blocks.push({ name: blockName, loop, key: parseKey(entry.key) });
+    // Blocks saved before the timeline (v3a) have no id.
+    const saved = typeof entry.id === "number" && Number.isInteger(entry.id) && entry.id > 0 ? entry.id : 0;
+    const id = saved && !blocks.some((b) => b.id === saved) ? saved : 0;
+    blocks.push({ id, name: blockName, loop, key: parseKey(entry.key) });
   }
-  if (blocks.length === 0) blocks.push(emptyBlock("Block 1", bpm));
+  for (const block of blocks) if (!block.id) block.id = nextBlockId({ blocks });
+  if (blocks.length === 0) blocks.push(emptyBlock(1, "Block 1", bpm));
   const open = typeof value.open === "number" && Number.isInteger(value.open) && blocks[value.open] ? value.open : 0;
-  return { name, bpm, kit: parseKit(value.kit), instruments: parseInstruments(value.instruments), blocks, open };
+  const song = parseSong(value.song, new Set(blocks.map((b) => b.id)));
+  return { name, bpm, kit: parseKit(value.kit), instruments: parseInstruments(value.instruments), blocks, open, song };
 }
 
 /** Projects from stored text; with nothing usable, `fallback` makes the first one. */

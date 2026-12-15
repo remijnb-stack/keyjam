@@ -15,7 +15,7 @@ export const STEPS_PER_BEAT = 4;
 export const COUNT_IN_BEATS = BEATS_PER_BAR;
 export const MIN_BPM = 40;
 export const MAX_BPM = 240;
-export const LOOP_BAR_OPTIONS = [1, 2, 4] as const;
+export const LOOP_BAR_OPTIONS = [1, 2, 4, 8, 16] as const;
 export type LoopBars = (typeof LOOP_BAR_OPTIONS)[number];
 export const MIN_VELOCITY = 0.05;
 

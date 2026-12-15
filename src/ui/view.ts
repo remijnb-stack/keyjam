@@ -14,6 +14,7 @@ import { SYNTH_SOUNDS } from "../synthSounds";
 import type { MyBeat } from "../myBeats";
 import { type BeatsHandlers, BeatsPanel } from "./beats";
 import { type ProjectHandlers, ProjectPanel } from "./projects";
+import { type SongHandlers, SongPanel, type SongState } from "./song";
 import type { ProjectStore } from "../projects";
 import { button, h, keysOrTouch, setText } from "./dom";
 import { Editor, type EditorHandlers, type PianoContext } from "./editor";
@@ -64,6 +65,9 @@ export interface ViewHandlers {
   instrument: InstrumentHandlers;
   /** Drums or piano (Tab, or the switch at the top). */
   mode(mode: Mode): void;
+  /** The Song view on or off (the third button of the switch). */
+  songView(on: boolean): void;
+  song: SongHandlers;
   beats: Omit<BeatsHandlers, "close">;
   project: Omit<ProjectHandlers, "close">;
   piano: PianoHandlers;
@@ -99,6 +103,10 @@ export class View {
   private readonly offsetValue: HTMLElement;
   private readonly parts: Parts;
   private readonly modeButtons = new Map<Mode, HTMLButtonElement>();
+  private readonly songButton: HTMLButtonElement;
+  private readonly songPanel: SongPanel;
+  private mode: Mode = "drums";
+  private songOn = false;
   readonly piano: Piano;
 
   constructor(
@@ -194,6 +202,7 @@ export class View {
       ["M", "metronome"],
       ["↑ ↓", "tempo (Shift: ±10)"],
       ["Tab", "drums / piano"],
+      ["Delete", "remove the selected block (song)"],
       ["B", "beats"],
       ["Z X", "octave (piano)"],
       ["1 – 0", "instrument (piano)"],
@@ -258,6 +267,9 @@ export class View {
       this.modeButtons.set(mode, el);
       modeSwitch.append(el);
     }
+    this.songButton = button("Song", "The project's blocks on a timeline", () => handlers.songView(!this.songOn), "song-mode-button");
+    modeSwitch.append(this.songButton);
+    this.songPanel = new SongPanel(handlers.song);
 
     this.parts = {
       main: h("main", { class: "app" }),
@@ -318,7 +330,7 @@ export class View {
       p.main.replaceChildren(
         p.header,
         p.controls,
-        h("div", { class: "workspace" }, h("div", { class: "play-area" }, p.timeline, p.pads, p.piano), p.side),
+        h("div", { class: "workspace" }, h("div", { class: "play-area" }, this.songPanel.el, p.timeline, p.pads, p.piano), p.side),
         this.editor.el,
         p.help,
         p.audio,
@@ -328,9 +340,31 @@ export class View {
 
   /** Shows the pads or the piano. */
   setMode(mode: Mode): void {
-    for (const [m, el] of this.modeButtons) el.classList.toggle("on", m === mode);
+    this.mode = mode;
     this.parts.main.classList.toggle("piano-mode", mode === "piano");
     this.editor.setMode(mode);
+    this.lightModes();
+  }
+
+  /** Shows the Song view above the pads or piano, or hides it. */
+  setSongView(on: boolean): void {
+    this.songOn = on;
+    this.parts.main.classList.toggle("song-view", on);
+    this.lightModes();
+  }
+
+  private lightModes(): void {
+    for (const [m, el] of this.modeButtons) el.classList.toggle("on", !this.songOn && m === this.mode);
+    this.songButton.classList.toggle("on", this.songOn);
+  }
+
+  showSong(state: SongState): void {
+    this.songPanel.show(state);
+  }
+
+  /** The song's playhead, in song beats, or null when the song isn't playing. */
+  renderSong(beat: number | null): void {
+    this.songPanel.renderPlayhead(beat);
   }
 
   /** What the piano plays, for the editor's piano rows. */

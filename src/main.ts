@@ -24,12 +24,28 @@ import {
   rename,
   saveProjects,
 } from "./projects";
+import {
+  copy as copyPlacement,
+  copySong,
+  move as movePlacement,
+  place,
+  placement,
+  remove as removePlacement,
+  resize as resizePlacement,
+  type Song,
+  songBars,
+  songEvents,
+  SongPlayer,
+  toggleMute as toggleTrackMute,
+  toggleSolo as toggleTrackSolo,
+} from "./song";
 import { loadSession } from "./storage";
 import { cleanSynthSettings, DEFAULT_INSTRUMENTS, instrumentPatch, type SynthSettings, withSound } from "./synthSettings";
 import { fitOctave, SYNTH_SOUNDS, type SynthSoundId } from "./synthSounds";
 import { download } from "./ui/dom";
 import type { SynthParam } from "./ui/instrument";
 import type { Param } from "./ui/sound";
+import type { SongRange } from "./ui/song";
 import { View } from "./ui/view";
 
 const SAVE_DELAY_MS = 400;
@@ -51,6 +67,19 @@ looper.bpm = project.bpm;
 
 let engine: AudioEngine | null = null;
 let scheduler: Scheduler | null = null;
+/** Plays the song (the Song view's timeline), or the rest of it while recording into one block of it. */
+const songPlayer = new SongPlayer();
+let songScheduler: Scheduler | null = null;
+/** Whether the Song view is showing. The keys still play the pads or the piano below it. */
+let songView = false;
+/** The placed block clicked last, for Delete. */
+let selectedPlacement: number | null = null;
+/** Where the next recording in the song goes. */
+let songRange: SongRange | null = null;
+/** The placed block being recorded into, while recording in the song. */
+let songRecording: number | null = null;
+/** The song as it was before each change, for Ctrl+Z in the Song view. */
+let songHistory: Song[] = [];
 /** The player's own latency correction for recording, in ms. */
 let offsetMs = loadOffset();
 /** The pad whose sound the Sound block shows. */
@@ -122,7 +151,34 @@ const view = new View(
       set: (id, param: SynthParam, value) => changeInstrument(id, { ...instruments[id], [param]: value }),
       reset: (id) => changeInstrument(id, { ...DEFAULT_INSTRUMENTS[id] }),
     },
-    mode: setMode,
+    mode: (next) => {
+      setSongView(false);
+      setMode(next);
+    },
+    songView: setSongView,
+    song: {
+      place: (block, track, bar) => {
+        const b = project.blocks.find((x) => x.id === block);
+        if (b) songEdit(() => place(project.song, block, track, bar, b.loop.bars) !== null);
+      },
+      move: (id, track, bar, copying) =>
+        songEdit(() => (copying ? copyPlacement(project.song, id, track, bar) !== null : movePlacement(project.song, id, track, bar))),
+      resize: (id, bars) => songEdit(() => resizePlacement(project.song, id, bars)),
+      select: (id) => {
+        selectedPlacement = id;
+        if (id !== null) songRange = null;
+        showSong();
+      },
+      open: openPlaced,
+      range: (range) => {
+        songRange = range;
+        selectedPlacement = null;
+        showSong();
+      },
+      playFrom: (bar) => playSong(bar),
+      mute: (track) => songEdit(() => (toggleTrackMute(project.song, track), true), false),
+      solo: (track) => songEdit(() => (toggleTrackSolo(project.song, track), true), false),
+    },
     piano: {
       press: noteOn,
       release: noteOff,
@@ -215,6 +271,19 @@ function boot(): void {
       },
     );
     scheduler.start();
+    songScheduler = new Scheduler(
+      songPlayer,
+      () => audio.ctx.currentTime,
+      (event, time) => {
+        playEvent(audio, event, time);
+        const delayMs = (time - audio.ctx.currentTime) * 1000;
+        if (event.kind === "pad") view.flash(event.pad, delayMs);
+        if (event.kind === "note" && event.sound === instrument) {
+          view.flashNote(event.note, delayMs, ((event.length * 60) / looper.bpm) * 1000);
+        }
+      },
+    );
+    songScheduler.start();
     requestAnimationFrame(frame);
   });
 }
@@ -268,7 +337,10 @@ async function loadKitSamples(): Promise<void> {
 function frame(): void {
   if (engine) {
     engine.setTempo(looper.bpm);
+    // A recording in the song ends when the looper stops, however it stopped.
+    if (songRecording !== null && !looper.running) endSongRecording();
     view.render(looper, engine.ctx.currentTime);
+    view.renderSong(songPlayer.songBeat(engine.ctx.currentTime));
     view.renderAudio(engine.latency, offsetMs);
   }
   requestAnimationFrame(frame);
@@ -427,7 +499,9 @@ function resync(): void {
   if (!engine || !scheduler) return;
   engine.cancelAfter(engine.ctx.currentTime);
   view.cancelFlashes();
+  // Cancelling drops everything booked, so both the loop and the song book again.
   scheduler.resync();
+  songScheduler?.resync();
 }
 
 /** Redraws everything that depends on the looper, and saves. */
@@ -506,6 +580,7 @@ function showBlock(): void {
   if (view.editorOpen) view.closeEditor();
   setKey(block.key);
   view.showProjects(store);
+  showSong();
   edit(() => {});
 }
 
@@ -541,15 +616,22 @@ function deleteBlock(index: number): void {
   if (looper.recording || !block || !confirm(`Delete the block “${block.name}”?`)) return;
   const wasOpen = index === project.open;
   if (!wasOpen) capture();
+  songHistory.push(copySong(project.song));
   if (!removeBlock(project, index)) return;
+  refreshSongPlayer();
   if (wasOpen) return showBlock();
   view.showProjects(store);
+  showSong();
   scheduleSave();
 }
 
 function openProject(index: number): void {
   if (looper.recording || index === store.current || !store.projects[index]) return;
   capture();
+  stopSong();
+  songHistory = [];
+  selectedPlacement = null;
+  songRange = null;
   store.current = index;
   showProject();
 }
@@ -573,8 +655,14 @@ function deleteProject(index: number): void {
   if (looper.recording || !doomed || !confirm(`Delete the project “${doomed.name}” with all its blocks?`)) return;
   const wasOpen = index === store.current;
   if (!wasOpen) capture();
+  if (wasOpen) stopSong();
   if (!removeProject(store, index)) return;
-  if (wasOpen) return showProject();
+  if (wasOpen) {
+    songHistory = [];
+    selectedPlacement = null;
+    songRange = null;
+    return showProject();
+  }
   view.showProjects(store);
   scheduleSave();
 }
@@ -590,7 +678,194 @@ function renameEntry(list: { name: string }[], index: number, what: "project" | 
     return;
   }
   view.showProjects(store);
+  showSong();
   scheduleSave();
+}
+
+// The song: blocks placed on the timeline, played in the Song view.
+
+function setSongView(on: boolean): void {
+  if (on === songView) return;
+  songView = on;
+  // The song stops when leaving its view, unless a recording in it goes on.
+  if (!on && songRecording === null) stopSong();
+  view.setSongView(on);
+  showSong();
+}
+
+function showSong(): void {
+  view.showSong({
+    song: project.song,
+    blocks: project.blocks.map((b) => ({ id: b.id, name: b.name, bars: b.loop.bars })),
+    selected: selectedPlacement,
+    range: songRange,
+    recording: songRecording,
+  });
+}
+
+/**
+ * Changes the song: `change` returns false when refused (doesn't fit), and the
+ * song is drawn as it is either way. With `undoable`, Ctrl+Z in the Song view
+ * takes it back.
+ */
+function songEdit(change: () => boolean, undoable = true): void {
+  if (songRecording !== null) return showSong();
+  const before = copySong(project.song);
+  if (change()) {
+    if (undoable) songHistory.push(before);
+    refreshSongPlayer();
+    scheduleSave();
+  }
+  showSong();
+}
+
+/** The song's sounds as they are now: the open block as it's being edited, the rest as saved. */
+function currentSongEvents(exclude?: number) {
+  capture();
+  return songEvents(project.song, project.blocks, exclude);
+}
+
+/** After a change, a playing song plays the new version from where it is (or stops when it's empty). */
+function refreshSongPlayer(): void {
+  if (!songPlayer.running || songRecording !== null) return;
+  const bars = songBars(project.song);
+  if (bars === 0) return stopSong();
+  songPlayer.setEvents(currentSongEvents(), bars * 4);
+  resyncSong();
+}
+
+function resyncSong(): void {
+  resync();
+}
+
+function stopSong(): void {
+  if (!songPlayer.running) return;
+  songPlayer.stop();
+  resyncSong();
+}
+
+/** Plays the song from `bar` (0-based) to its end, over and over. Stops the loop first. */
+function playSong(bar = 0): void {
+  if (!engine || songRecording !== null || looper.recording) return;
+  const bars = songBars(project.song);
+  if (bars === 0) return;
+  void engine.ctx.resume();
+  const now = engine.ctx.currentTime;
+  if (looper.running) {
+    looper.togglePlay(now);
+    edit(() => {});
+  }
+  songPlayer.bpm = looper.bpm;
+  songPlayer.metronome = looper.metronome;
+  songPlayer.playSong(currentSongEvents(), bars, now, Math.min(bar, bars - 1) * 4);
+  resyncSong();
+}
+
+/**
+ * Space in the Song view, with bars chosen on a track: a new block of that
+ * length goes there and opens, and the looper records into it with a count-in
+ * while the song plays the same bars around it, in time.
+ */
+function recordInSong(range: SongRange): void {
+  if (!engine || !scheduler) return;
+  const bars = range.bars as SavedLoop["bars"];
+  if (![1, 2, 4, 8, 16].includes(bars)) return;
+  void engine.ctx.resume();
+  const now = engine.ctx.currentTime;
+  stopSong();
+  if (looper.running) looper.togglePlay(now);
+  capture();
+  const before = copySong(project.song);
+  const block = addBlock(project, bars);
+  const placed = place(project.song, block.id, range.track, range.bar, bars);
+  if (!placed) {
+    removeBlock(project, project.blocks.length - 1);
+    showBlock();
+    return;
+  }
+  songHistory.push(before);
+  songRange = null;
+  selectedPlacement = null;
+  songRecording = placed.id;
+  showBlock();
+  looper.toggleRecord(now);
+  songPlayer.bpm = looper.bpm;
+  songPlayer.metronome = false; // the looper clicks, count-in included
+  songPlayer.play(songEvents(project.song, project.blocks, placed.id), range.bar * 4, bars * 4, looper.timeAt(0));
+  resyncSong();
+  edit(() => {});
+}
+
+function endSongRecording(): void {
+  songRecording = null;
+  stopSong();
+  showSong();
+}
+
+/** Double-click on a placed block: open it in Drums or Piano. */
+function openPlaced(id: number): void {
+  const p = placement(project.song, id);
+  const index = p ? project.blocks.findIndex((b) => b.id === p.block) : -1;
+  if (index < 0 || looper.recording) return;
+  setSongView(false);
+  if (index !== project.open) openBlock(index);
+}
+
+/** Keys in the Song view; true when handled here. */
+function songAction(action: Action, now: number): boolean {
+  switch (action.type) {
+    case "play":
+      // Stops whatever plays (a recording in the song too); otherwise plays the song.
+      if (looper.running) {
+        looper.togglePlay(now);
+        if (songRecording !== null) endSongRecording();
+        edit(() => {});
+      } else if (songPlayer.running) stopSong();
+      else playSong();
+      return true;
+    case "record":
+      if (songRecording !== null) return false; // keeps the take, as in the loop
+      if (looper.recording) return false;
+      if (songRange) recordInSong(songRange);
+      return true;
+    case "delete":
+    case "dropLast":
+      if (looper.recording) return action.type === "delete";
+      if (selectedPlacement !== null) {
+        const id = selectedPlacement;
+        selectedPlacement = null;
+        songEdit(() => removePlacement(project.song, id));
+      }
+      return true;
+    case "undo": {
+      if (looper.recording) return true;
+      const before = songHistory.pop();
+      if (before) {
+        project.song = before;
+        selectedPlacement = null;
+        refreshSongPlayer();
+        scheduleSave();
+        showSong();
+      }
+      return true;
+    }
+    case "clear":
+      // Esc lets go of the selection first; it never clears the open block from the Song view.
+      if (songRange || selectedPlacement !== null) {
+        songRange = null;
+        selectedPlacement = null;
+        showSong();
+        return true;
+      }
+      if (view.projectOpen) view.showProject(false);
+      else if (view.beatsOpen) view.showBeats(false);
+      else if (selectedPad !== null) deselect();
+      return true;
+    case "transpose":
+      return true;
+    default:
+      return false;
+  }
 }
 
 /** The audio-clock time the player was hearing at `pressedAt` (an event's timestamp), for recording. */
@@ -610,10 +885,11 @@ function dispatch(action: Action, pressedAt?: number): void {
   if (action.type === "beats") return view.showBeats(!view.beatsOpen);
   // Transposes back to back are one undo step; anything else in between starts a new one.
   if (action.type !== "transpose") looper.endEdit();
-  if (action.type === "transpose") return transpose(action.semitones);
+  if (action.type === "transpose" && !songView) return transpose(action.semitones);
   if (!engine || !scheduler) return;
   void engine.ctx.resume();
   const now = engine.ctx.currentTime;
+  if (songView && songAction(action, now)) return;
 
   switch (action.type) {
     case "pad": {
@@ -671,9 +947,15 @@ function dispatch(action: Action, pressedAt?: number): void {
       break;
     case "metronome":
       looper.metronome = !looper.metronome;
+      if (songPlayer.running && songRecording === null) {
+        songPlayer.metronome = looper.metronome;
+        resyncSong();
+      }
       break;
     case "tempo":
       looper.setBpm(looper.bpm + action.delta, now);
+      songPlayer.setBpm(looper.bpm, now);
+      if (songPlayer.running) resyncSong();
       break;
   }
   edit(() => {});
