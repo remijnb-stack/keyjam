@@ -281,7 +281,9 @@ different tracks sound together; on one track they can't overlap.
 - A selected block gets its own **Placed block** settings in the side bar:
   **Key** ▼ ▲ moves its notes a semitone (drums stay; the block on the
   timeline shows e.g. **A→D**), **Volume** (up to 150%), **Fade in** and
-  **Fade out** in beats (shaded on the block). Only that spot changes: the
+  **Fade out** in beats (shaded on the block), **Pitch** (everything a
+  semitone up or down, drums too, without changing the timing), and **Drive**,
+  **Reverb** and **Delay**, added to each sound's own. Only that spot changes: the
   block itself, and its other spots, stay as they are. A copy (`Alt`+drag)
   takes the settings along; **Reset** puts them back. Double-click a slider
   to reset it.

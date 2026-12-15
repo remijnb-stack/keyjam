@@ -177,9 +177,22 @@ describe("key, volume and fades of a placed block", () => {
     });
   });
 
+  it("moves drums and notes with pitch, and hands the effects to every sound", () => {
+    const song = emptySong();
+    const p = place(song, 7, 0, 0, 1)!;
+    setPlacement(song, p.id, { pitch: 3, transpose: 2, drive: 0.4, reverb: 2 });
+    expect(p).toMatchObject({ pitch: 3, drive: 0.4, reverb: 1, delay: 0 });
+    const fx = { pitch: 3, drive: 0.4, reverb: 1, delay: 0 };
+    const events = songEvents(song, blocks);
+    expect(events[0]).toEqual({ kind: "pad", pad: "kick", beat: 0, velocity: 1, fx });
+    expect(events.find((e) => e.kind === "note")).toMatchObject({ note: 45, fx });
+    setPlacement(song, p.id, { pitch: 0, drive: 0, reverb: 0 });
+    expect(songEvents(song, blocks)[0]).not.toHaveProperty("fx");
+  });
+
   it("reads placements from before v3c as made", () => {
     const read = parseSong({ placements: [{ id: 1, block: 7, track: 0, bar: 0, bars: 1 }] }, new Set([7]));
-    expect(read.placements[0]).toMatchObject({ transpose: 0, volume: 1, fadeIn: 0, fadeOut: 0 });
+    expect(read.placements[0]).toMatchObject({ transpose: 0, volume: 1, fadeIn: 0, fadeOut: 0, pitch: 0, drive: 0, reverb: 0, delay: 0 });
   });
 });
 
