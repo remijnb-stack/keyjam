@@ -11,6 +11,25 @@ export function foldTail(samples: Float32Array, frames: number): Float32Array {
   return loop;
 }
 
+/**
+ * How many frames to keep of a render that ran on past the song's end
+ * (`frames`): up to where the last channel falls silent (below `threshold`),
+ * never less than `frames`. So a song's file ends when its last sound has
+ * rung out, without seconds of silence after it.
+ */
+export function ringOutLength(channels: Float32Array[], frames: number, threshold = 1e-4): number {
+  let last = frames;
+  for (const channel of channels) {
+    for (let i = channel.length - 1; i >= last; i--) {
+      if (Math.abs(channel[i]) > threshold) {
+        last = i + 1;
+        break;
+      }
+    }
+  }
+  return Math.min(last, Math.max(...channels.map((c) => c.length)));
+}
+
 /** A 16-bit PCM WAV file of one or more channels of equal length (-1..1, clipped beyond). */
 export function encodeWav(channels: Float32Array[], sampleRate: number): ArrayBuffer {
   const frames = channels[0]?.length ?? 0;

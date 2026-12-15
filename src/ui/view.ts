@@ -366,6 +366,10 @@ export class View {
     this.songPanel.show(state);
   }
 
+  setSongExporting(busy: boolean): void {
+    this.songPanel.setExporting(busy);
+  }
+
   /** The Placed block block: the selected block on the timeline, or hidden with null. */
   showPlacement(view: PlacementView | null): void {
     this.placementPanel.show(view);

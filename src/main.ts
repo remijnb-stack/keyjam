@@ -3,7 +3,7 @@ import { AudioEngine, type Mixer, type PlayingNote } from "./audio/engine";
 import { clampOffset, heardTime } from "./audio/latency";
 import { Scheduler } from "./audio/scheduler";
 import { delayTailSeconds, REVERB_SECONDS } from "./audio/effects";
-import { encodeWav, foldTail } from "./audio/wav";
+import { encodeWav, foldTail, ringOutLength } from "./audio/wav";
 import { type BeatEffects, beatLoop, currentSends, withSends } from "./beats";
 import { cleanName, findBeat, loadMyBeats, saveMyBeats, withBeat, withoutBeat } from "./myBeats";
 import { actionForKey, type Action, type Mode } from "./input/keyboard";
@@ -180,6 +180,7 @@ const view = new View(
       playFrom: (bar) => playSong(bar),
       mute: (track) => songEdit(() => (toggleTrackMute(project.song, track), true), false),
       solo: (track) => songEdit(() => (toggleTrackSolo(project.song, track), true), false),
+      export: () => void exportSong(),
     },
     placement: {
       // One drag of a slider, or ▼ ▲ pressed in a row, is one undo step.
@@ -350,6 +351,37 @@ async function exportWav(): Promise<void> {
     alert("Sorry, the loop couldn't be saved as a WAV file.");
   } finally {
     view.setExporting(false, looper);
+  }
+}
+
+/**
+ * Saves the whole song as a WAV file, as you hear it (muted tracks and layers
+ * stay silent, no metronome), from bar 1 to the end of its last block and on
+ * until its last sound has rung out.
+ */
+async function exportSong(): Promise<void> {
+  const audio = engine;
+  const bars = songBars(project.song);
+  if (!audio || bars === 0) return;
+  const bpm = looper.bpm;
+  const seconds = (bars * 4 * 60) / bpm;
+  const safe = project.name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "song";
+  const name = `keyjam-${safe}-${bpm}bpm-${bars}bar${bars > 1 ? "s" : ""}.wav`;
+  const events = currentSongEvents();
+  view.setSongExporting(true);
+  try {
+    const rendered = await audio.render(seconds + EXPORT_TAIL + delayTailSeconds(bpm), bpm, (mixer) => {
+      for (const event of events) playEvent(mixer, event, (event.beat * 60) / bpm);
+    });
+    const all = [0, 1].map((c) => rendered.getChannelData(c));
+    const frames = ringOutLength(all, Math.round(seconds * rendered.sampleRate));
+    const channels = all.map((c) => c.slice(0, frames));
+    download(new Blob([encodeWav(channels, rendered.sampleRate)], { type: "audio/wav" }), name);
+  } catch (error) {
+    console.error("Couldn't export the song", error);
+    alert("Sorry, the song couldn't be saved as a WAV file.");
+  } finally {
+    view.setSongExporting(false);
   }
 }
 

@@ -259,7 +259,9 @@ pull requests, in this order; each is playable on its own.
       sound's own
 
 **Export (v3e)**
-- [ ] The whole project as one WAV, from start to end
+- [x] The whole project as one WAV: **⤓ WAV** in the Song view renders the
+      song as you hear it (muted tracks silent, no metronome) from bar 1 to
+      the end of its last block, and on until the last sound has rung out
 
 **Not in v3:** chord help (one key plays a whole chord), the phone.
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { encodeWav, foldTail } from "./wav";
+import { encodeWav, foldTail, ringOutLength } from "./wav";
 
 describe("foldTail", () => {
   it("adds what rings past the loop's end to its start", () => {
@@ -9,6 +9,19 @@ describe("foldTail", () => {
 
   it("wraps a tail longer than the loop around more than once", () => {
     expect([...foldTail(Float32Array.from([1, 1, 1, 1, 1]), 2)]).toEqual([3, 2]);
+  });
+});
+
+describe("ringOutLength", () => {
+  it("keeps the song and its tail up to the last sound in any channel", () => {
+    const left = Float32Array.from([1, 1, 0.5, 0, 0, 0]);
+    const right = Float32Array.from([1, 1, 0, 0, 0.2, 0]);
+    expect(ringOutLength([left, right], 2)).toBe(5);
+    expect(ringOutLength([left], 2)).toBe(3);
+  });
+
+  it("never cuts into the song itself", () => {
+    expect(ringOutLength([new Float32Array(6)], 4)).toBe(4);
   });
 });
 
