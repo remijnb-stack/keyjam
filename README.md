@@ -107,6 +107,27 @@ A♯ minor. Drums stay as they are. `Ctrl+Z` undoes a run of transposes in one
 go. It works while the loop plays, not while recording, and a step that would
 push a note out of range is skipped.
 
+### Chord help
+
+Press `C` (or **Chords** next to the instrument) to let one key play a whole
+chord of the key you picked. The white-key row becomes the chords of the
+scale, so every key sounds right:
+
+| Keys | Chords | In A minor |
+| --- | --- | --- |
+| `A` `S` `D` `F` `G` `H` `J` | I to vii | Am, Bdim, C, Dm, Em, F, G |
+| `K` `L` `;` | I, ii, iii an octave up | Am, Bdim, C |
+
+Hold `Shift` for a seventh chord (Am7, Cmaj7, G7 …). The black keys rest.
+Each white key shows the name of its chord, and while you hold one, a bar
+on top of the keys marks the chord's notes. Chords stay within one octave,
+turned over where needed, so going from one to the next sounds smooth. In
+minor pentatonic the chords come from the full minor scale. Clicking a key
+with the mouse plays its chord too. `C` again turns it off; it is
+remembered in this browser. Recorded chords become ordinary notes, which you
+can change in the grid. Chord help is for the computer keyboard; the phone
+plays single notes.
+
 Notes you play while recording go into the layer, with how long you held
 them, and quantize also snaps their length to 1/16 notes. A layer can hold
 drums and notes together: switch with `Tab` while recording.
