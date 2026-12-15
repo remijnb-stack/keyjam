@@ -283,16 +283,18 @@ requests, in this order, each merged when its checks pass.
 - [x] A recorded chord is ordinary notes in the layer; the grid stays notes
 
 **Progressions as a guide (v3.5b)**
-- [ ] A strip above the piano with the open block's progression: a chord
+- [x] A strip above the piano with the open block's progression: a chord
       name per bar (or half bar) and a playhead. Pick, remove or change a
       chord there; one progression per block, saved with the project, `Ctrl+Z`
-- [ ] Only progressions that fit the block's key (about 6 major, 6 minor).
-      In 1 or 2 bars the chords get shorter; in 8 or 16 bars it repeats
-- [ ] Guide: the key of the current chord lights up, the next one blinks
+- [x] Only progressions that fit the block's key: Pop, Fifties, Sensitive,
+      Rock, Jazz and Canon for major; Epic, Andalusian, Rise, Deep, Reggae
+      and Dark for minor. In 1 or 2 bars the chords get shorter; in 8 or 16
+      bars it repeats. *Save as beat* keeps it too
+- [x] Guide: the key of the current chord lights up, the next one blinks
       just before the change. Stopped, the first chord counts as current
-- [ ] *Follow* (`V`): every chord key plays the current chord, so you only
+- [x] *Follow* (`V`): every chord key plays the current chord, so you only
       play the rhythm. `Shift` and `K L ;` still work
-- [ ] No chord names on the Song timeline
+- [x] No chord names on the Song timeline
 
 **Find chords for a riff (v3.5c)**
 - [ ] *Find chords* on a layer with notes in the open block

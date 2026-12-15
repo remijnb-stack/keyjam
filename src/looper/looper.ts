@@ -7,6 +7,7 @@
 // a note also has a length, from pressing its key to letting go.
 
 import type { InstrumentId } from "../instruments";
+import type { Progression } from "../progressions";
 import type { MusicalKey } from "../settings";
 
 export const BEATS_PER_BAR = 4;
@@ -116,10 +117,13 @@ export interface SavedLoop {
     hits: { pad: string; beat: number; velocity: number }[];
     notes: { sound: InstrumentId; note: number; beat: number; length: number; velocity: number }[];
   }[];
+  /** The chord progression the guide shows (v3.5b); loops saved before have none. */
+  progression?: Progression | null;
 }
 
 interface Snapshot {
   layers: Layer[];
+  progression: Progression | null;
   bars: LoopBars;
   nextNumber: number;
   /** Only before a beat was picked: what picking it changed besides the layers. */
@@ -178,6 +182,8 @@ export class Looper {
   metronome = true;
 
   private layerList: Layer[] = [];
+  /** The chord progression the guide shows, or null. */
+  private chordProgression: Progression | null = null;
   /** The layer being recorded, or null when not recording. */
   private take: Recording | null = null;
   /** Keys held down while recording, by an id the caller chooses (a key or a finger). */
@@ -202,6 +208,18 @@ export class Looper {
 
   get layers(): readonly Layer[] {
     return this.layerList;
+  }
+
+  get progression(): Progression | null {
+    return this.chordProgression;
+  }
+
+  /** Sets or removes the chord progression; one undo step, refused while recording. */
+  setProgression(progression: Progression | null): boolean {
+    if (this.take !== null) return false;
+    this.remember();
+    this.chordProgression = progression;
+    return true;
   }
 
   get layerCount(): number {
@@ -492,6 +510,7 @@ export class Looper {
     const snapshot = this.history.pop();
     if (!snapshot) return null;
     this.layerList = snapshot.layers;
+    this.chordProgression = snapshot.progression;
     this.bars = snapshot.bars;
     this.nextNumber = snapshot.nextNumber;
     this.lastEditKey = null;
@@ -519,6 +538,7 @@ export class Looper {
         hits: layer.hits.map(({ pad, beat, velocity }) => ({ pad, beat, velocity })),
         notes: layer.notes.map(({ sound, note, beat, length, velocity }) => ({ sound, note, beat, length, velocity })),
       })),
+      ...(this.chordProgression ? { progression: this.chordProgression } : {}),
     };
   }
 
@@ -530,6 +550,7 @@ export class Looper {
     this.metronome = saved.metronome;
     this.nextNumber = saved.nextNumber;
     this.layerList = this.layersFrom(saved);
+    this.chordProgression = saved.progression ?? null;
     this.take = null;
     this.held.clear();
     this.startTime = null;
@@ -547,6 +568,8 @@ export class Looper {
     if (this.take !== null) return;
     this.remember(null, { bpm: this.bpm, metronome: this.metronome, key: { ...keyNow }, putBack });
     this.layerList = this.layersFrom(saved);
+    // A beat without a progression keeps the one there is.
+    if (saved.progression) this.chordProgression = saved.progression;
     this.bars = saved.bars;
     this.metronome = saved.metronome;
     this.nextNumber = saved.nextNumber;
@@ -691,7 +714,7 @@ export class Looper {
   private remember(key: string | null = null, beforeBeat?: Snapshot["beforeBeat"], keyBefore?: MusicalKey): void {
     if (key !== null && key === this.lastEditKey) return;
     this.lastEditKey = key;
-    this.history.push({ layers: copyLayers(this.layerList), bars: this.bars, nextNumber: this.nextNumber, beforeBeat, keyBefore });
+    this.history.push({ layers: copyLayers(this.layerList), progression: this.chordProgression, bars: this.bars, nextNumber: this.nextNumber, beforeBeat, keyBefore });
     if (this.history.length > HISTORY_LIMIT) this.history.shift();
   }
 }

@@ -7,6 +7,7 @@ import { encodeWav, foldTail, ringOutLength } from "./audio/wav";
 import { type BeatEffects, beatLoop, currentSends, withSends } from "./beats";
 import { cleanName, findBeat, loadMyBeats, saveMyBeats, withBeat, withoutBeat } from "./myBeats";
 import { chordFor, degreeAt } from "./chords";
+import { fromPreset, layOut, PRESETS, type Slot, slotAt, withSlot } from "./progressions";
 import { actionForKey, type Action, type Mode } from "./input/keyboard";
 import { cOf, INSTRUMENT_IDS, type InstrumentId, type Patch } from "./instruments";
 import { copyKit, DEFAULT_KIT, type Kit, PAD_BY_CODE, PAD_BY_ID, PAD_ROWS, PADS } from "./kit";
@@ -100,6 +101,8 @@ let musicalKey = project.blocks[project.open].key;
 let myBeats = loadMyBeats();
 /** Chord help: the white piano keys play whole chords of the key. Remembered in this browser. */
 let chords = loadChords();
+/** Follow the chord guide: every chord key plays the chord that is now (only with a progression). */
+let follow = false;
 /** Synth notes held down now, by key or finger: one, or a whole chord (whose notes it marks on the piano). */
 const held = new Map<string, { playing: PlayingNote[]; offset: number; tones: number[] }>();
 
@@ -206,6 +209,17 @@ const view = new View(
       transpose,
       chords: toggleChords,
     },
+    guide: {
+      pick: (name) => {
+        const preset = PRESETS.find((p) => p.name === name);
+        edit(() => looper.setProgression(preset ? fromPreset(preset) : null));
+      },
+      change: (index, degree) => {
+        const progression = looper.progression;
+        if (progression) edit(() => looper.setProgression(withSlot(progression, looper.loopBeats, index, degree)));
+      },
+      follow: toggleFollow,
+    },
     beats: {
       pick: (beat) => loadBeat(beatLoop(beat), beat.key, beat.effects),
       pickMine: (beat) => loadBeat(beat.loop, beat.key),
@@ -235,6 +249,7 @@ view.showInstruments(instruments);
 showPiano();
 view.piano.showKey(musicalKey);
 view.piano.setChords(chords);
+showGuide();
 showPianoInGrid();
 
 // Saving: the open project (kit, sounds, tempo, the open block) is saved shortly after each change, and when the page goes away.
@@ -405,6 +420,7 @@ function frame(): void {
     if (songRecording !== null && !looper.running) endSongRecording();
     view.render(looper, engine.ctx.currentTime);
     view.renderSong(songPlayer.songBeat(engine.ctx.currentTime));
+    renderGuide(engine.ctx.currentTime);
     view.renderAudio(engine.latency, offsetMs);
   }
   requestAnimationFrame(frame);
@@ -511,6 +527,7 @@ function setKey(key: MusicalKey): void {
   saveKey(key);
   view.piano.showKey(key);
   showPianoInGrid();
+  showGuide();
 }
 
 /**
@@ -535,11 +552,86 @@ function toggleChords(): void {
   view.piano.setChords(chords);
 }
 
-/** The notes a piano key plays, in semitones above the lowest C: its own, or with chord help its chord (none on a black key). */
-function offsetsFor(offset: number, shift: boolean): number[] {
+/** Follows the chord guide, or stops following it. Following turns chord help on. */
+function toggleFollow(): void {
+  if (!looper.progression) return;
+  follow = !follow;
+  if (follow && !chords) toggleChords();
+  showGuide();
+}
+
+/** The open block's progression laid over its loop (none: empty). */
+function guideSlots(): Slot[] {
+  const progression = looper.progression;
+  return progression ? layOut(progression, looper.loopBeats) : [];
+}
+
+/**
+ * The chord of the guide at audio time `time`: stopped or counting in, the
+ * first. `ahead` beats are added, so a chord played just before a change
+ * already gets the next one.
+ */
+function slotIndexAt(time: number, ahead = 0): number {
+  const slots = guideSlots();
+  if (slots.length === 0) return -1;
+  const position = looper.position(time);
+  return position?.kind === "loop" ? slotAt(slots, position.beat + ahead, looper.loopBeats) : 0;
+}
+
+/** Shows the open block's progression in the guide. */
+function showGuide(): void {
+  view.guide.show({
+    progression: looper.progression,
+    slots: guideSlots(),
+    loopBeats: looper.loopBeats,
+    key: musicalKey,
+    follow,
+    locked: looper.recording,
+  });
+}
+
+/** Moves the guide along with the loop: the chord that is now, and the next one in the last beat before it. */
+function renderGuide(now: number): void {
+  const slots = guideSlots();
+  if (slots.length === 0) {
+    view.guide.render(-1, -1, null);
+    view.piano.setGuide(null, null);
+    return;
+  }
+  const position = looper.position(now);
+  let index = 0;
+  let next = -1;
+  let fraction: number | null = null;
+  if (position?.kind === "loop") {
+    index = slotAt(slots, position.beat, looper.loopBeats);
+    fraction = position.beat / looper.loopBeats;
+    const slot = slots[index];
+    const left = slot.start + slot.beats - position.beat;
+    if (slots.length > 1 && left <= Math.min(1, slot.beats / 2)) next = (index + 1) % slots.length;
+  }
+  view.guide.render(index, next, fraction);
+  const nextDegree = next >= 0 && slots[next].degree !== slots[index].degree ? slots[next].degree : null;
+  view.piano.setGuide(slots[index].degree, nextDegree);
+}
+
+/** How far ahead a chord played in Follow looks, in beats: a press just before a change gets the new chord. */
+const FOLLOW_AHEAD_BEATS = 0.125;
+
+/**
+ * The notes a piano key plays, in semitones above the lowest C: its own, or
+ * with chord help its chord (none on a black key). Following the guide, every
+ * chord key plays the chord heard at `heard` (K L ; an octave up).
+ */
+function offsetsFor(offset: number, shift: boolean, heard: number): number[] {
   if (!view.piano.chordsActive) return [offset];
   const degree = degreeAt(offset);
-  return degree === null ? [] : chordFor(musicalKey, degree, shift).notes;
+  if (degree === null) return [];
+  const slots = guideSlots();
+  if (follow && slots.length > 0) {
+    const slot = slots[slotIndexAt(heard, FOLLOW_AHEAD_BEATS)];
+    return chordFor(musicalKey, slot.degree + (degree >= 7 ? 7 : 0), shift || slot.seventh).notes;
+  }
+  return chordFor(musicalKey, degree, shift).notes;
 }
 
 /** Marks the pressed key, and with chord help the notes of its chord. */
@@ -555,11 +647,11 @@ function showHeld(offset: number, tones: number[], on: boolean): void {
  */
 function noteOn(id: string, offset: number, pressedAt: number, shift = false): void {
   if (!engine || held.has(id)) return;
-  const offsets = offsetsFor(offset, shift);
+  const heard = heardAt(pressedAt);
+  const offsets = offsetsFor(offset, shift, heard);
   if (offsets.length === 0) return;
   void engine.ctx.resume();
   const time = engine.liveTime(pressedAt);
-  const heard = heardAt(pressedAt);
   const playing = offsets.map((o, i) => {
     const note = cOf(octaves[instrument]) + o;
     looper.noteOn(`${id}#${i}`, instrument, note, heard);
@@ -606,6 +698,7 @@ function resync(): void {
 /** Redraws everything that depends on the looper, and saves. */
 function refresh(): void {
   view.updateLayers(looper);
+  showGuide();
   view.piano.showTranspose(looper.canTranspose(-1), looper.canTranspose(1));
   if (engine) view.render(looper, engine.ctx.currentTime);
   scheduleSave();
@@ -991,6 +1084,7 @@ function dispatch(action: Action, pressedAt?: number): void {
   if (action.type === "octave") return changeOctave(action.delta);
   if (action.type === "instrument") return setInstrument(action.instrument);
   if (action.type === "chords") return toggleChords();
+  if (action.type === "follow") return toggleFollow();
   if (action.type === "beats") return view.showBeats(!view.beatsOpen);
   // Transposes back to back are one undo step; anything else in between starts a new one.
   if (action.type !== "transpose") looper.endEdit();

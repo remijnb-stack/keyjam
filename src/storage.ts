@@ -2,6 +2,7 @@
 // What comes back from storage is checked field by field: anything broken
 // or out of range is dropped or replaced by its default, never trusted.
 
+import { parseProgression } from "./progressions";
 import { INSTRUMENT_ID_SET, INSTRUMENT_IDS, type InstrumentId, MAX_NOTE, MIN_NOTE } from "./instruments";
 import { copyKit, DEFAULT_KIT, type Kit } from "./kit";
 import { LOOP_BAR_OPTIONS, MAX_BPM, MIN_BPM, MIN_VELOCITY, BEATS_PER_BAR, type LoopBars, type SavedLoop } from "./looper/looper";
@@ -112,6 +113,7 @@ export function parseLoop(value: unknown): SavedLoop | null {
     });
   }
 
+  const progression = parseProgression(value.progression);
   return {
     bpm: Math.round(Math.min(MAX_BPM, Math.max(MIN_BPM, num(value.bpm, 90)))),
     bars: bars as LoopBars,
@@ -119,6 +121,7 @@ export function parseLoop(value: unknown): SavedLoop | null {
     metronome: bool(value.metronome, true),
     nextNumber: Math.max(lastLayerNumber(layers) + 1, Math.round(num(value.nextNumber, 1))),
     layers,
+    ...(progression ? { progression } : {}),
   };
 }
 
