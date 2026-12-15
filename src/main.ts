@@ -7,6 +7,7 @@ import { encodeWav, foldTail, ringOutLength } from "./audio/wav";
 import { type BeatEffects, beatLoop, currentSends, withSends } from "./beats";
 import { cleanName, findBeat, loadMyBeats, saveMyBeats, withBeat, withoutBeat } from "./myBeats";
 import { chordFor, degreeAt } from "./chords";
+import { findChords } from "./findChords";
 import { fromPreset, layOut, PRESETS, type Slot, slotAt, withSlot } from "./progressions";
 import { actionForKey, type Action, type Mode } from "./input/keyboard";
 import { cOf, INSTRUMENT_IDS, type InstrumentId, type Patch } from "./instruments";
@@ -128,6 +129,7 @@ const view = new View(
       mute: (id) => edit(() => looper.toggleMute(id)),
       solo: (id) => edit(() => looper.toggleSolo(id)),
       remove: (id) => edit(() => looper.deleteLayer(id)),
+      findChords: findChordsFor,
       export: () => void exportWav(),
     },
     addLayer: () => edit(() => looper.addLayer()),
@@ -576,6 +578,18 @@ function slotIndexAt(time: number, ahead = 0): number {
   if (slots.length === 0) return -1;
   const position = looper.position(time);
   return position?.kind === "loop" ? slotAt(slots, position.beat + ahead, looper.loopBeats) : 0;
+}
+
+/**
+ * Finds chords for a layer's notes, from the block's key: they become the
+ * block's progression (one undo step), shown in the guide above the piano.
+ */
+function findChordsFor(id: number): void {
+  const layer = looper.layer(id);
+  const progression = layer && findChords(layer.notes, musicalKey, looper.loopBeats);
+  if (!progression || !edit(() => looper.setProgression(progression))) return;
+  if (songView) setSongView(false);
+  if (mode !== "piano") setMode("piano");
 }
 
 /** Shows the open block's progression in the guide. */

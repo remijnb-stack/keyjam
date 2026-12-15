@@ -297,11 +297,11 @@ requests, in this order, each merged when its checks pass.
 - [x] No chord names on the Song timeline
 
 **Find chords for a riff (v3.5c)**
-- [ ] *Find chords* on a layer with notes in the open block
-- [ ] Per bar (or half bar) the chord of the block's key that fits the notes
+- [x] *Find chords* (♫ on the layer card) on a layer with notes in the open block
+- [x] Per bar (or half bar) the chord of the block's key that fits the notes
       best; long notes and notes on the beat count more. The key itself is
       not guessed
-- [ ] The result becomes the block's progression, to change in the guide
+- [x] The result becomes the block's progression, to change in the guide
 
 **Not in v3.5:** rhythms in progressions, sus and other chord variants,
 guessing the key, placing chords with the mouse in the grid, the phone.

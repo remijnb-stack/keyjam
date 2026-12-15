@@ -150,6 +150,16 @@ It plays nothing by itself; you play, in your own rhythm:
   a seventh chord. A chord played just before a change already gets the new
   one. Follow turns chord help on.
 
+### Find chords for a riff
+
+Record a riff (or draw it in the grid), then press **♫** on its layer card.
+keyjam picks, per bar, the chord of the block's key that fits the notes
+best: long notes and notes on the beat count most. Where the two halves of a
+bar clearly want different chords, it gives each half its own. A bar without
+notes keeps the chord before it. The chords become the block's progression,
+shown in the chord guide, where you can change any of them; `Ctrl+Z` takes
+them away again. The key itself isn't guessed, so set it first.
+
 Notes you play while recording go into the layer, with how long you held
 them, and quantize also snaps their length to 1/16 notes. A layer can hold
 drums and notes together: switch with `Tab` while recording.
