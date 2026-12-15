@@ -265,6 +265,45 @@ pull requests, in this order; each is playable on its own.
 
 **Not in v3:** chord help (one key plays a whole chord), the phone.
 
+## v3.5: chord help
+
+One key plays a whole chord of the chosen key, and help to play chord
+progressions. On a computer only (not the phone layout). Three pull
+requests, in this order, each merged when its checks pass.
+
+**Chord keys (v3.5a)**
+- [x] A *Chords* switch in piano mode, or `C`, for every instrument;
+      remembered in this browser
+- [x] `A S D F G H J` play the chords on degrees I–vii of the key, `K L ;`
+      I ii iii an octave up; the black keys rest. `Shift` makes it a seventh
+      chord. Minor pentatonic borrows the chords of the minor scale
+- [x] Chords stay within one octave (inversions), no extra bass note. `Z`/`X`
+      and `1`–`0` still work; clicking a key with the mouse plays its chord
+- [x] The white keys show their chord's name; a held chord marks its notes
+- [x] A recorded chord is ordinary notes in the layer; the grid stays notes
+
+**Progressions as a guide (v3.5b)**
+- [ ] A strip above the piano with the open block's progression: a chord
+      name per bar (or half bar) and a playhead. Pick, remove or change a
+      chord there; one progression per block, saved with the project, `Ctrl+Z`
+- [ ] Only progressions that fit the block's key (about 6 major, 6 minor).
+      In 1 or 2 bars the chords get shorter; in 8 or 16 bars it repeats
+- [ ] Guide: the key of the current chord lights up, the next one blinks
+      just before the change. Stopped, the first chord counts as current
+- [ ] *Follow* (`V`): every chord key plays the current chord, so you only
+      play the rhythm. `Shift` and `K L ;` still work
+- [ ] No chord names on the Song timeline
+
+**Find chords for a riff (v3.5c)**
+- [ ] *Find chords* on a layer with notes in the open block
+- [ ] Per bar (or half bar) the chord of the block's key that fits the notes
+      best; long notes and notes on the beat count more. The key itself is
+      not guessed
+- [ ] The result becomes the block's progression, to change in the guide
+
+**Not in v3.5:** rhythms in progressions, sus and other chord variants,
+guessing the key, placing chords with the mouse in the grid, the phone.
+
 ## v4: RGB keyboard
 
 - [ ] The same lighting on the real keyboard keys, plus a short flash on each press

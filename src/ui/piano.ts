@@ -3,8 +3,10 @@
 // On a computer it is one row from C to the E an octave up, with the key
 // letters to play it; on a phone two rows of one octave, the low one below.
 // Keys in the chosen scale are bright, its root has its own color, and the
-// other keys are dimmed but still play.
+// other keys are dimmed but still play. With chord help on (on a computer)
+// the white keys are named after the chord they play and the black keys rest.
 
+import { chordFor, degreeAt } from "../chords";
 import { cOf, INSTRUMENT_IDS, type InstrumentId, isBlack, noteName, type SoundRole } from "../instruments";
 import { INSTRUMENT_KEYS, PIANO_KEYS } from "../input/keyboard";
 import { placeInKey, ROOTS, SCALES, type ScaleId } from "../scales";
@@ -12,14 +14,19 @@ import type { MusicalKey } from "../settings";
 import { button, h, setText } from "./dom";
 
 export interface PianoHandlers {
-  /** A key went down. `id` names the finger or mouse; `at` is the event's time (performance.now() clock). */
-  press(id: string, offset: number, at: number): void;
+  /**
+   * A key went down. `id` names the finger or mouse; `at` is the event's time
+   * (performance.now() clock); `shift` is whether Shift was held (a seventh chord).
+   */
+  press(id: string, offset: number, at: number, shift: boolean): void;
   release(id: string, at: number): void;
   octave(delta: number): void;
   instrument(instrument: InstrumentId): void;
   key(key: MusicalKey): void;
   /** Moves every note in the loop, and the root, `semitones` up or down. */
   transpose(semitones: number): void;
+  /** Turns chord help on or off. */
+  chords(): void;
 }
 
 /** Rows of keys, top row first, as [first, last] semitones above the lowest C. */
@@ -55,6 +62,8 @@ export class Piano {
   /** How many hands hold each key (by offset), and how many loop notes light each note. */
   private readonly down = new Map<number, number>();
   private readonly lit = new Map<number, number>();
+  /** With chord help: how many held chords play each key's note. */
+  private readonly tones = new Map<number, number>();
   private playing: PianoInstrument = { instrument: "lead", octave: 4, octaves: { min: 3, max: 6 }, role: "lead" };
   private lowest = cOf(4);
   private readonly rootSelect: HTMLSelectElement;
@@ -62,6 +71,8 @@ export class Piano {
   private readonly transposeDown: HTMLButtonElement;
   private readonly transposeUp: HTMLButtonElement;
   private key: MusicalKey = { root: 0, scale: "major" };
+  private readonly chordsButton: HTMLButtonElement;
+  private chords = false;
 
   constructor(private readonly handlers: PianoHandlers) {
     this.range = h("span", { class: "piano-range" });
@@ -92,6 +103,8 @@ export class Piano {
         select.blur();
       });
     }
+    this.chordsButton = button("Chords", "Chord help: each white key plays a chord of the key, Shift for a seventh chord (C)", () => handlers.chords());
+    this.chordsButton.classList.add("chords-toggle");
     this.keyArea = h("div", { class: "piano-keys" });
     this.el = h(
       "section",
@@ -100,7 +113,7 @@ export class Piano {
         "div",
         { class: "piano-bar" },
         h("div", { class: "group" }, this.octaveDown, this.range, this.octaveUp),
-        this.instrumentSelect,
+        h("div", { class: "group" }, this.instrumentSelect, this.chordsButton),
         h("div", { class: "group scale-pick" }, this.transposeDown, this.rootSelect, this.transposeUp, this.scaleSelect),
       ),
       this.keyArea,
@@ -121,6 +134,7 @@ export class Piano {
     this.releaseAll(performance.now());
     this.rows = rows;
     this.build();
+    this.setChords(this.chords);
   }
 
   /** Names each instrument in the menu after the sound it plays. */
@@ -144,14 +158,35 @@ export class Piano {
     setText(this.range, `${noteName(this.lowest)}–${noteName(this.lowest + top)}`);
     this.octaveDown.disabled = octave <= octaves.min;
     this.octaveUp.disabled = octave >= octaves.max;
+    this.label();
+    this.paint();
+  }
+
+  /** Chord help works on a computer only: there the white keys play chords. */
+  get chordsActive(): boolean {
+    return this.chords && this.rows === DESKTOP_ROWS;
+  }
+
+  /** Turns chord help on or off. */
+  setChords(on: boolean): void {
+    this.chords = on;
+    this.chordsButton.classList.toggle("on", on);
+    this.el.classList.toggle("chords", this.chordsActive);
+    this.label();
+    this.paint();
+  }
+
+  /** Names the C keys after their note, or with chord help each white key after its chord. */
+  private label(): void {
     for (const [offset, els] of this.keys) {
       const name = this.lowest + offset;
+      const degree = this.chordsActive ? degreeAt(offset) : null;
+      const text = this.chordsActive ? (degree === null ? "" : chordFor(this.key, degree).name) : name % 12 === 0 ? noteName(name) : "";
       for (const el of els) {
         const label = el.querySelector<HTMLElement>(".note");
-        if (label) setText(label, name % 12 === 0 ? noteName(name) : "");
+        if (label) setText(label, text);
       }
     }
-    this.paint();
   }
 
   /** Greys out a transpose button when that way isn't possible now (recording, or a note out of range). */
@@ -165,12 +200,19 @@ export class Piano {
     this.key = key;
     this.rootSelect.value = String(key.root);
     this.scaleSelect.value = key.scale;
+    this.label();
     this.paint();
   }
 
   /** A key is held (by a hand, the mouse or a computer key), or let go. */
   setDown(offset: number, down: boolean): void {
     this.count(this.down, offset, down);
+    this.paint();
+  }
+
+  /** Marks a note of a held chord (with chord help), apart from the key pressed for it. */
+  setTone(offset: number, on: boolean): void {
+    this.count(this.tones, offset, on);
     this.paint();
   }
 
@@ -222,9 +264,14 @@ export class Piano {
     for (const [offset, els] of this.keys) {
       const down = (this.down.get(offset) ?? 0) > 0;
       const lit = (this.lit.get(this.lowest + offset) ?? 0) > 0;
-      const place = placeInKey(this.lowest + offset, this.key.root, this.key.scale);
+      // With chord help the white keys are chords (I has the root's color) and the black keys rest.
+      const degree = degreeAt(offset);
+      const place = !this.chordsActive
+        ? placeInKey(this.lowest + offset, this.key.root, this.key.scale)
+        : degree === null ? "out" : degree % 7 === 0 ? "root" : "in";
       for (const el of els) {
         el.classList.toggle("down", down);
+        el.classList.toggle("tone", (this.tones.get(offset) ?? 0) > 0);
         el.classList.toggle("lit", lit);
         el.classList.toggle("root", place === "root");
         el.classList.toggle("out", place === "out");
@@ -250,7 +297,7 @@ export class Piano {
     e.preventDefault();
     // Keep getting this pointer's moves and release, even outside the keys.
     this.keyArea.setPointerCapture(e.pointerId);
-    this.enter(e.pointerId, Number(key.dataset.offset), e.timeStamp);
+    this.enter(e.pointerId, Number(key.dataset.offset), e.timeStamp, e.shiftKey);
   }
 
   private onMove(e: PointerEvent): void {
@@ -259,7 +306,7 @@ export class Piano {
     if (offset === this.pointers.get(e.pointerId)) return;
     // Sliding onto another key plays it.
     this.leave(e.pointerId, e.timeStamp);
-    if (offset !== null) this.enter(e.pointerId, offset, e.timeStamp);
+    if (offset !== null) this.enter(e.pointerId, offset, e.timeStamp, e.shiftKey);
     else this.pointers.set(e.pointerId, null);
   }
 
@@ -269,9 +316,9 @@ export class Piano {
     this.pointers.delete(e.pointerId);
   }
 
-  private enter(pointerId: number, offset: number, at: number): void {
+  private enter(pointerId: number, offset: number, at: number, shift: boolean): void {
     this.pointers.set(pointerId, offset);
-    this.handlers.press(`pointer:${pointerId}`, offset, at);
+    this.handlers.press(`pointer:${pointerId}`, offset, at, shift);
   }
 
   private leave(pointerId: number, at: number): void {

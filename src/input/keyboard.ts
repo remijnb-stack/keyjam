@@ -1,7 +1,7 @@
 // Turns a key press into an app action. Pure, so the key map can be tested.
 // In drum mode the 4x4 keys play pads; in piano mode the middle rows are a
 // piano keyboard, as in GarageBand's Musical Typing, and the number keys
-// pick the instrument.
+// pick the instrument; C turns chord help on and off.
 
 import { INSTRUMENT_IDS, type InstrumentId } from "../instruments";
 
@@ -12,6 +12,7 @@ export type Action =
   | { type: "note"; offset: number }
   | { type: "octave"; delta: number }
   | { type: "instrument"; instrument: InstrumentId }
+  | { type: "chords" }
   | { type: "mode" }
   | { type: "select"; padId: string }
   | { type: "record" }
@@ -100,6 +101,7 @@ export function actionForKey(
     if (offset !== undefined) return { type: "note", offset };
     if (key.code === "KeyZ") return { type: "octave", delta: -1 };
     if (key.code === "KeyX") return { type: "octave", delta: 1 };
+    if (key.code === "KeyC") return { type: "chords" };
     const instrument = INSTRUMENT_BY_CODE.get(key.code);
     return instrument ? { type: "instrument", instrument } : null;
   }

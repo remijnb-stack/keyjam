@@ -6,11 +6,12 @@ import { delayTailSeconds, REVERB_SECONDS } from "./audio/effects";
 import { encodeWav, foldTail, ringOutLength } from "./audio/wav";
 import { type BeatEffects, beatLoop, currentSends, withSends } from "./beats";
 import { cleanName, findBeat, loadMyBeats, saveMyBeats, withBeat, withoutBeat } from "./myBeats";
+import { chordFor, degreeAt } from "./chords";
 import { actionForKey, type Action, type Mode } from "./input/keyboard";
 import { cOf, INSTRUMENT_IDS, type InstrumentId, type Patch } from "./instruments";
 import { copyKit, DEFAULT_KIT, type Kit, PAD_BY_CODE, PAD_BY_ID, PAD_ROWS, PADS } from "./kit";
 import { isEmpty, type LoopEvent, Looper, type SavedLoop, type SoundFx, STEPS_PER_BEAT } from "./looper/looper";
-import { loadKey, loadOffset, type MusicalKey, saveKey, saveOffset } from "./settings";
+import { loadChords, loadKey, loadOffset, type MusicalKey, saveChords, saveKey, saveOffset } from "./settings";
 import { cleanSettings } from "./sound";
 import {
   addBlock,
@@ -97,8 +98,10 @@ const octaves = Object.fromEntries(
 let musicalKey = project.blocks[project.open].key;
 /** The player's own beats, kept in this browser. */
 let myBeats = loadMyBeats();
-/** Synth notes held down now, by key or finger. */
-const held = new Map<string, { playing: PlayingNote; offset: number }>();
+/** Chord help: the white piano keys play whole chords of the key. Remembered in this browser. */
+let chords = loadChords();
+/** Synth notes held down now, by key or finger: one, or a whole chord (whose notes it marks on the piano). */
+const held = new Map<string, { playing: PlayingNote[]; offset: number; tones: number[] }>();
 
 const view = new View(
   document.querySelector<HTMLElement>("#app")!,
@@ -201,6 +204,7 @@ const view = new View(
         setKey(key);
       },
       transpose,
+      chords: toggleChords,
     },
     beats: {
       pick: (beat) => loadBeat(beatLoop(beat), beat.key, beat.effects),
@@ -230,6 +234,7 @@ view.setMode(mode);
 view.showInstruments(instruments);
 showPiano();
 view.piano.showKey(musicalKey);
+view.piano.setChords(chords);
 showPianoInGrid();
 
 // Saving: the open project (kit, sounds, tempo, the open block) is saved shortly after each change, and when the page goes away.
@@ -523,24 +528,59 @@ function changeOctave(delta: number): void {
   showPiano();
 }
 
-/** A piano key went down: `offset` semitones above the lowest C, held by `id` (a key or a finger). */
-function noteOn(id: string, offset: number, pressedAt: number): void {
+/** Turns chord help on or off, and remembers it. Held notes keep sounding until let go. */
+function toggleChords(): void {
+  chords = !chords;
+  saveChords(chords);
+  view.piano.setChords(chords);
+}
+
+/** The notes a piano key plays, in semitones above the lowest C: its own, or with chord help its chord (none on a black key). */
+function offsetsFor(offset: number, shift: boolean): number[] {
+  if (!view.piano.chordsActive) return [offset];
+  const degree = degreeAt(offset);
+  return degree === null ? [] : chordFor(musicalKey, degree, shift).notes;
+}
+
+/** Marks the pressed key, and with chord help the notes of its chord. */
+function showHeld(offset: number, tones: number[], on: boolean): void {
+  view.piano.setDown(offset, on);
+  for (const o of tones) view.piano.setTone(o, on);
+}
+
+/**
+ * A piano key went down: `offset` semitones above the lowest C, held by `id`
+ * (a key or a finger). With chord help it plays the key's chord, a seventh
+ * chord with `shift`; each note is recorded as a note of its own.
+ */
+function noteOn(id: string, offset: number, pressedAt: number, shift = false): void {
   if (!engine || held.has(id)) return;
+  const offsets = offsetsFor(offset, shift);
+  if (offsets.length === 0) return;
   void engine.ctx.resume();
-  const note = cOf(octaves[instrument]) + offset;
-  const playing = engine.startNote(patchFor(instrument), note, { time: engine.liveTime(pressedAt), live: true });
-  held.set(id, { playing, offset });
-  looper.noteOn(id, instrument, note, heardAt(pressedAt));
-  view.piano.setDown(offset, true);
+  const time = engine.liveTime(pressedAt);
+  const heard = heardAt(pressedAt);
+  const playing = offsets.map((o, i) => {
+    const note = cOf(octaves[instrument]) + o;
+    looper.noteOn(`${id}#${i}`, instrument, note, heard);
+    return engine!.startNote(patchFor(instrument), note, { time, live: true });
+  });
+  const tones = view.piano.chordsActive ? offsets : [];
+  held.set(id, { playing, offset, tones });
+  showHeld(offset, tones, true);
 }
 
 function noteOff(id: string, releasedAt: number): void {
   const key = held.get(id);
   if (!engine || !key) return;
   held.delete(id);
-  key.playing.release(engine.liveTime(releasedAt));
-  looper.noteOff(id, heardAt(releasedAt));
-  view.piano.setDown(key.offset, false);
+  const time = engine.liveTime(releasedAt);
+  const heard = heardAt(releasedAt);
+  key.playing.forEach((playing, i) => {
+    playing.release(time);
+    looper.noteOff(`${id}#${i}`, heard);
+  });
+  showHeld(key.offset, key.tones, false);
   if (looper.recording) view.updateLayers(looper);
 }
 
@@ -950,6 +990,7 @@ function dispatch(action: Action, pressedAt?: number): void {
   if (action.type === "mode") return setMode(mode === "drums" ? "piano" : "drums");
   if (action.type === "octave") return changeOctave(action.delta);
   if (action.type === "instrument") return setInstrument(action.instrument);
+  if (action.type === "chords") return toggleChords();
   if (action.type === "beats") return view.showBeats(!view.beatsOpen);
   // Transposes back to back are one undo step; anything else in between starts a new one.
   if (action.type !== "transpose") looper.endEdit();
@@ -1041,7 +1082,7 @@ window.addEventListener("keydown", (event) => {
   const action = actionForKey(event, (code) => PAD_BY_CODE.get(code)?.id, mode);
   if (!action) return;
   event.preventDefault();
-  if (action.type === "note") noteOn(`key:${event.code}`, action.offset, event.timeStamp);
+  if (action.type === "note") noteOn(`key:${event.code}`, action.offset, event.timeStamp, event.shiftKey);
   else dispatch(action, event.timeStamp);
 });
 

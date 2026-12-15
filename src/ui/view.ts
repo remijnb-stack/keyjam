@@ -208,6 +208,7 @@ export class View {
       ["Delete", "remove the selected block (song)"],
       ["B", "beats"],
       ["Z X", "octave (piano)"],
+      ["C", "chord help on / off (piano; Shift: seventh chords)"],
       ["1 – 0", "instrument (piano)"],
     ];
     const help = h(

@@ -1502,6 +1502,22 @@ button.save-beat {
   color: #0b0c10;
 }
 
+/* Chord help: each white key is a chord, named on the key. */
+.piano.chords .piano-key.white .note {
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+/* The notes of a held chord: a bar in the instrument's color at the top of the key. */
+.piano-key.tone {
+  box-shadow: inset 0 10px 0 var(--synth);
+}
+
+/* Chord help is for the computer keyboard only. */
+.stage .chords-toggle {
+  display: none;
+}
+
 /* On a phone the piano fills the space under the controls, two rows high. */
 .stage .piano {
   flex: 1;

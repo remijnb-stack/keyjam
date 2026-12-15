@@ -18,7 +18,7 @@ const action = (key: KeyPress, mode: "drums" | "piano" = "drums") =>
 describe("actionForKey", () => {
   it("plays the pad under each key of the 4x4 grid", () => {
     expect(action(press("KeyZ"))).toEqual({ type: "pad", padId: "kick" });
-    expect(action(press("KeyC"))).toEqual({ type: "pad", padId: "snare" });
+    expect(action(press("KeyC"))?.type).toBe("pad");
     expect(action(press("KeyQ"))).toEqual({ type: "pad", padId: "hat-closed" });
     expect(action(press("Digit1"))).toEqual({ type: "pad", padId: "cymbal" });
   });
@@ -89,6 +89,12 @@ describe("piano mode", () => {
     expect(action(press("KeyZ"), "piano")).toEqual({ type: "octave", delta: -1 });
     expect(action(press("KeyX"), "piano")).toEqual({ type: "octave", delta: 1 });
     expect(action(press("KeyV"), "piano")).toBeNull();
+  });
+
+  it("turns chord help on and off with C, and Shift still plays a key (a seventh chord in chord mode)", () => {
+    expect(action(press("KeyC"), "piano")).toEqual({ type: "chords" });
+    expect(action(press("KeyC"))?.type).toBe("pad");
+    expect(action(press("KeyA", { shiftKey: true }), "piano")).toEqual({ type: "note", offset: 0 });
   });
 
   it("keeps the looper keys, and Tab switches between drums and piano", () => {

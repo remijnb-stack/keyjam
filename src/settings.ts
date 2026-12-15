@@ -6,6 +6,7 @@ import { DEFAULT_KEY, SCALE_BY_ID, type ScaleId } from "./scales";
 
 const OFFSET_KEY = "keyjam.latencyOffsetMs";
 const KEY_KEY = "keyjam.key";
+const CHORDS_KEY = "keyjam.chords";
 
 /** The piano's root note (0 = C .. 11 = B) and scale. */
 export interface MusicalKey {
@@ -52,5 +53,22 @@ export function saveOffset(ms: number): void {
     localStorage.setItem(OFFSET_KEY, String(ms));
   } catch {
     // Not saved; the offset still applies until the page reloads.
+  }
+}
+
+/** Whether chord help is on: the white piano keys play whole chords. */
+export function loadChords(): boolean {
+  try {
+    return localStorage.getItem(CHORDS_KEY) === "on";
+  } catch {
+    return false;
+  }
+}
+
+export function saveChords(on: boolean): void {
+  try {
+    localStorage.setItem(CHORDS_KEY, on ? "on" : "off");
+  } catch {
+    // Not saved; chord help stays as it is until the page reloads.
   }
 }
