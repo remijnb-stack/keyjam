@@ -9,7 +9,7 @@ import { cleanName, findBeat, loadMyBeats, saveMyBeats, withBeat, withoutBeat } 
 import { actionForKey, type Action, type Mode } from "./input/keyboard";
 import { cOf, INSTRUMENT_IDS, type InstrumentId, type Patch } from "./instruments";
 import { copyKit, DEFAULT_KIT, type Kit, PAD_BY_CODE, PAD_BY_ID, PAD_ROWS, PADS } from "./kit";
-import { isEmpty, type LoopEvent, Looper, type SavedLoop, STEPS_PER_BEAT } from "./looper/looper";
+import { isEmpty, type LoopEvent, Looper, type SavedLoop, type SoundFx, STEPS_PER_BEAT } from "./looper/looper";
 import { loadKey, loadOffset, type MusicalKey, saveKey, saveOffset } from "./settings";
 import { cleanSettings } from "./sound";
 import {
@@ -304,11 +304,27 @@ function playEvent(out: AudioEngine | Mixer, event: LoopEvent, time: number): vo
   if (event.kind === "click") {
     out.click(event.accent, time);
   } else if (event.kind === "note") {
-    out.playNote(patchFor(event.sound), event.note, time, (event.length * 60) / looper.bpm, event.velocity, event.ramp);
+    out.playNote(withFx(patchFor(event.sound), event.fx), event.note, time, (event.length * 60) / looper.bpm, event.velocity, event.ramp);
   } else {
     const pad = PAD_BY_ID.get(event.pad);
-    if (pad) out.playPad(pad, kit[pad.id], { time, velocity: event.velocity });
+    if (pad) out.playPad(pad, withFx(kit[pad.id], event.fx), { time, velocity: event.velocity });
   }
+}
+
+/**
+ * A sound with a placed block's effects added to its own (each at most full),
+ * and, for a pad, its pitch moved; notes come with their pitch already moved.
+ */
+function withFx<T extends { pitch?: number; drive?: number; reverb?: number; delay?: number }>(sound: T, fx?: SoundFx): T {
+  if (!fx) return sound;
+  const add = (own: number | undefined, more: number) => Math.min(1, (own ?? 0) + more);
+  return {
+    ...sound,
+    ...(sound.pitch !== undefined ? { pitch: sound.pitch + fx.pitch } : {}),
+    drive: add(sound.drive, fx.drive),
+    reverb: add(sound.reverb, fx.reverb),
+    delay: add(sound.delay, fx.delay),
+  };
 }
 
 /**

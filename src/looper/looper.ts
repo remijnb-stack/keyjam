@@ -65,8 +65,16 @@ export interface Layer extends Recording {
   soloed: boolean;
 }
 
+/** What a placed block in the song adds to each of its sounds (v3d): pitch in semitones (pads), and effect sends added to the sound's own. */
+export interface SoundFx {
+  pitch: number;
+  drive: number;
+  reverb: number;
+  delay: number;
+}
+
 export type LoopEvent =
-  | { kind: "pad"; pad: string; beat: number; velocity: number }
+  | { kind: "pad"; pad: string; beat: number; velocity: number; fx?: SoundFx }
   | {
       kind: "note";
       sound: InstrumentId;
@@ -76,6 +84,8 @@ export type LoopEvent =
       velocity: number;
       /** A fade over the note: its volume goes from `from` to `to` (times velocity) over its length. */
       ramp?: { from: number; to: number };
+      /** Effects of the placed block it's in; its pitch is already in `note`. */
+      fx?: SoundFx;
     }
   | { kind: "click"; accent: boolean; beat: number };
 

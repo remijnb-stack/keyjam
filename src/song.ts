@@ -6,7 +6,7 @@
 //
 // Positions are in beats from the start of the song ("song beats"), four per bar.
 
-import { BEATS_PER_BAR, type LoopEvent, type SavedLoop } from "./looper/looper";
+import { BEATS_PER_BAR, type LoopEvent, type SavedLoop, type SoundFx } from "./looper/looper";
 
 export const SONG_BARS = 16;
 export const TRACK_COUNT = 4;
@@ -30,14 +30,26 @@ export interface Placement {
   /** Beats it takes to rise from silence at its start, and to fall to silence at its end; 0 for none. */
   fadeIn: number;
   fadeOut: number;
+  /** Semitones everything moves, drums too, -12..12; the timing stays. */
+  pitch: number;
+  /** 0..1, added to each sound's own Drive, Reverb and Delay. */
+  drive: number;
+  reverb: number;
+  delay: number;
 }
 
 /** What can be set on a placed block, in the side bar. */
-export type PlacementSettings = Pick<Placement, "transpose" | "volume" | "fadeIn" | "fadeOut">;
+export type PlacementSettings = Pick<Placement, "transpose" | "volume" | "fadeIn" | "fadeOut" | "pitch" | "drive" | "reverb" | "delay">;
 
 export const TRANSPOSE_RANGE = 12;
 export const MAX_VOLUME = 1.5;
-export const DEFAULT_SETTINGS: PlacementSettings = { transpose: 0, volume: 1, fadeIn: 0, fadeOut: 0 };
+export const DEFAULT_SETTINGS: PlacementSettings = { transpose: 0, volume: 1, fadeIn: 0, fadeOut: 0, pitch: 0, drive: 0, reverb: 0, delay: 0 };
+
+/** A placement's settings, without where it is. */
+export function settingsOf(p: PlacementSettings): PlacementSettings {
+  const { transpose, volume, fadeIn, fadeOut, pitch, drive, reverb, delay } = p;
+  return { transpose, volume, fadeIn, fadeOut, pitch, drive, reverb, delay };
+}
 
 export interface Track {
   muted: boolean;
@@ -108,7 +120,8 @@ function cleanSettings(p: Pick<Placement, "bars">, s: PlacementSettings): Placem
   const volume = clamp(s.volume, 0, MAX_VOLUME);
   const fadeIn = Math.round(clamp(s.fadeIn, 0, beats));
   const fadeOut = Math.round(clamp(s.fadeOut, 0, beats - fadeIn));
-  return { transpose, volume, fadeIn, fadeOut };
+  const pitch = Math.round(clamp(s.pitch, -TRANSPOSE_RANGE, TRANSPOSE_RANGE));
+  return { transpose, volume, fadeIn, fadeOut, pitch, drive: clamp(s.drive, 0, 1), reverb: clamp(s.reverb, 0, 1), delay: clamp(s.delay, 0, 1) };
 }
 
 /**
@@ -141,7 +154,7 @@ export function fadeAt(p: Pick<Placement, "bars" | "fadeIn" | "fadeOut">, beat: 
 export function copy(song: Song, id: number, track: number, bar: number): Placement | null {
   const p = placement(song, id);
   const placed = p ? place(song, p.block, track, bar, p.bars) : null;
-  if (p && placed) Object.assign(placed, { transpose: p.transpose, volume: p.volume, fadeIn: p.fadeIn, fadeOut: p.fadeOut });
+  if (p && placed) Object.assign(placed, settingsOf(p));
   return placed;
 }
 
@@ -198,6 +211,9 @@ export function songEvents(song: Song, blocks: readonly { id: number; loop: Save
     const block = blocks.find((b) => b.id === p.block);
     if (!block) continue;
     const loopBeats = block.loop.bars * BEATS_PER_BAR;
+    const fx: SoundFx | undefined =
+      p.pitch || p.drive || p.reverb || p.delay ? { pitch: p.pitch, drive: p.drive, reverb: p.reverb, delay: p.delay } : undefined;
+    const withFx = <T extends LoopEvent>(event: T): T => (fx ? { ...event, fx } : event);
     const start = p.bar * BEATS_PER_BAR;
     const end = (p.bar + p.bars) * BEATS_PER_BAR;
     const soloing = block.loop.layers.some((l) => l.soloed);
@@ -207,11 +223,11 @@ export function songEvents(song: Song, blocks: readonly { id: number; loop: Save
         for (const hit of layer.hits) {
           const beat = offset + hit.beat;
           const velocity = hit.velocity * p.volume * fadeAt(p, beat - start);
-          if (beat < end && velocity > 0) events.push({ kind: "pad", pad: hit.pad, beat, velocity });
+          if (beat < end && velocity > 0) events.push(withFx({ kind: "pad", pad: hit.pad, beat, velocity }));
         }
         for (const n of layer.notes) {
           const beat = offset + n.beat;
-          const note = n.note + p.transpose;
+          const note = n.note + p.transpose + p.pitch;
           if (beat >= end || note < 0 || note > 127) continue;
           const length = Math.min(n.length, end - beat);
           const from = fadeAt(p, beat - start);
@@ -219,9 +235,11 @@ export function songEvents(song: Song, blocks: readonly { id: number; loop: Save
           const velocity = n.velocity * p.volume;
           if (velocity <= 0 || (from === 0 && to === 0)) continue;
           events.push(
-            from === to
-              ? { kind: "note", sound: n.sound, note, beat, length, velocity: velocity * from }
-              : { kind: "note", sound: n.sound, note, beat, length, velocity, ramp: { from, to } },
+            withFx(
+              from === to
+                ? { kind: "note", sound: n.sound, note, beat, length, velocity: velocity * from }
+                : { kind: "note", sound: n.sound, note, beat, length, velocity, ramp: { from, to } },
+            ),
           );
         }
       }
@@ -264,6 +282,10 @@ export function parseSong(value: unknown, blockIds: ReadonlySet<number>): Song {
         volume: num(entry.volume, 1),
         fadeIn: num(entry.fadeIn, 0),
         fadeOut: num(entry.fadeOut, 0),
+        pitch: num(entry.pitch, 0),
+        drive: num(entry.drive, 0),
+        reverb: num(entry.reverb, 0),
+        delay: num(entry.delay, 0),
       },
     );
     song.placements.push({ id, block, track, bar, bars, ...settings });

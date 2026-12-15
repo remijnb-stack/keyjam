@@ -254,8 +254,9 @@ pull requests, in this order; each is playable on its own.
 - [x] A long note that runs through a fade fades along with it
 
 **Pitch and effects (v3d)**
-- [ ] Per placed block: pitch ±12 semitones, drums too, without changing the
-      tempo; Drive, Reverb and Delay over the whole block
+- [x] Per placed block: pitch ±12 semitones, drums too, without changing the
+      tempo; Drive, Reverb and Delay over the whole block, added to each
+      sound's own
 
 **Export (v3e)**
 - [ ] The whole project as one WAV, from start to end
