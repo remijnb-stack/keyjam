@@ -15,6 +15,7 @@ import type { MyBeat } from "../myBeats";
 import { type BeatsHandlers, BeatsPanel } from "./beats";
 import { type ProjectHandlers, ProjectPanel } from "./projects";
 import { type SongHandlers, SongPanel, type SongState } from "./song";
+import { type PlacementHandlers, PlacementPanel, type PlacementView } from "./placement";
 import type { ProjectStore } from "../projects";
 import { button, h, keysOrTouch, setText } from "./dom";
 import { Editor, type EditorHandlers, type PianoContext } from "./editor";
@@ -68,6 +69,7 @@ export interface ViewHandlers {
   /** The Song view on or off (the third button of the switch). */
   songView(on: boolean): void;
   song: SongHandlers;
+  placement: PlacementHandlers;
   beats: Omit<BeatsHandlers, "close">;
   project: Omit<ProjectHandlers, "close">;
   piano: PianoHandlers;
@@ -105,6 +107,7 @@ export class View {
   private readonly modeButtons = new Map<Mode, HTMLButtonElement>();
   private readonly songButton: HTMLButtonElement;
   private readonly songPanel: SongPanel;
+  private readonly placementPanel: PlacementPanel;
   private mode: Mode = "drums";
   private songOn = false;
   readonly piano: Piano;
@@ -270,6 +273,7 @@ export class View {
     this.songButton = button("Song", "The project's blocks on a timeline", () => handlers.songView(!this.songOn), "song-mode-button");
     modeSwitch.append(this.songButton);
     this.songPanel = new SongPanel(handlers.song);
+    this.placementPanel = new PlacementPanel(handlers.placement);
 
     this.parts = {
       main: h("main", { class: "app" }),
@@ -293,7 +297,7 @@ export class View {
       pads: grid,
       piano: this.piano.el,
       // The Sound block shows the selected pad in drum mode and the instrument in piano mode.
-      side: h("div", { class: "side" }, this.projectPanel.el, this.beatsPanel.el, this.soundPanel.el, this.instrumentPanel.el, this.panel.el),
+      side: h("div", { class: "side" }, this.placementPanel.el, this.projectPanel.el, this.beatsPanel.el, this.soundPanel.el, this.instrumentPanel.el, this.panel.el),
       help,
       audio,
     };
@@ -360,6 +364,11 @@ export class View {
 
   showSong(state: SongState): void {
     this.songPanel.show(state);
+  }
+
+  /** The Placed block block: the selected block on the timeline, or hidden with null. */
+  showPlacement(view: PlacementView | null): void {
+    this.placementPanel.show(view);
   }
 
   /** The song's playhead, in song beats, or null when the song isn't playing. */

@@ -278,6 +278,13 @@ different tracks sound together; on one track they can't overlap.
   `Ctrl+Z` takes back the last change to the song. Double-click opens the
   block in Drums or Piano.
 - **M** and **S** mute and solo a track.
+- A selected block gets its own **Placed block** settings in the side bar:
+  **Key** ▼ ▲ moves its notes a semitone (drums stay; the block on the
+  timeline shows e.g. **A→D**), **Volume** (up to 150%), **Fade in** and
+  **Fade out** in beats (shaded on the block). Only that spot changes: the
+  block itself, and its other spots, stay as they are. A copy (`Alt`+drag)
+  takes the settings along; **Reset** puts them back. Double-click a slider
+  to reset it.
 - `Enter` (or **Play**) plays from bar 1 to the end of the last block and
   starts over. Click a bar number to play from that bar.
 - **Recording over several bars:** drag over empty bars of a track (it rounds

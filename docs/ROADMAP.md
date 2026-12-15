@@ -248,9 +248,10 @@ pull requests, in this order; each is playable on its own.
       on the track. Blocks may also be 8 or 16 bars long (in Drums and Piano too)
 
 **Key, volume and fades (v3c)**
-- [ ] Per placed block (in the side bar after a click): key ▼ ▲ in semitones
-      (notes only, drums stay; the block shows e.g. "A → D"), volume, fade
-      in and fade out. The block itself doesn't change
+- [x] Per placed block (in the side bar after a click): key ▼ ▲ in semitones
+      (notes only, drums stay; the block shows e.g. "A→D"), volume (0–150%),
+      fade in and fade out in beats. The block itself doesn't change
+- [x] A long note that runs through a fade fades along with it
 
 **Pitch and effects (v3d)**
 - [ ] Per placed block: pitch ±12 semitones, drums too, without changing the
