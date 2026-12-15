@@ -12,7 +12,19 @@ import { copyKit, DEFAULT_KIT, type Kit, PAD_BY_CODE, PAD_BY_ID, PAD_ROWS, PADS 
 import { isEmpty, type LoopEvent, Looper, type SavedLoop, STEPS_PER_BEAT } from "./looper/looper";
 import { loadKey, loadOffset, type MusicalKey, saveKey, saveOffset } from "./settings";
 import { cleanSettings } from "./sound";
-import { loadSession, saveSession } from "./storage";
+import {
+  addBlock,
+  firstStore,
+  freeName,
+  loadProjects,
+  nameFree,
+  newProject,
+  removeBlock,
+  removeProject,
+  rename,
+  saveProjects,
+} from "./projects";
+import { loadSession } from "./storage";
 import { cleanSynthSettings, DEFAULT_INSTRUMENTS, instrumentPatch, type SynthSettings, withSound } from "./synthSettings";
 import { fitOctave, SYNTH_SOUNDS, type SynthSoundId } from "./synthSounds";
 import { download } from "./ui/dom";
@@ -27,11 +39,15 @@ const EXPORT_TAIL = 3 + REVERB_SECONDS;
 const PICK_NOTE_SECONDS = 0.6;
 
 const looper = new Looper();
-const session = loadSession();
-let kit: Kit = session.kit;
+/** Every project; the first time, the loop from before projects becomes Block 1 of the first one. */
+const store = loadProjects(() => firstStore(loadSession(), loadKey()));
+/** The open project. Drums and Piano edit its open block. */
+let project = store.projects[store.current];
+let kit: Kit = project.kit;
 /** The sound each instrument plays and how the player shaped it; notes already recorded follow it too. */
-let instruments = session.instruments;
-if (session.loop) looper.importLoop(session.loop);
+let instruments = project.instruments;
+looper.importLoop(project.blocks[project.open].loop);
+looper.bpm = project.bpm;
 
 let engine: AudioEngine | null = null;
 let scheduler: Scheduler | null = null;
@@ -46,8 +62,8 @@ let instrument: InstrumentId = "lead";
 const octaves = Object.fromEntries(
   INSTRUMENT_IDS.map((id) => [id, SYNTH_SOUNDS[instruments[id].sound].octaves.start]),
 ) as Record<InstrumentId, number>;
-/** The piano's root note and scale, remembered in this browser. */
-let musicalKey = loadKey();
+/** The piano's root note and scale: the open block's. */
+let musicalKey = project.blocks[project.open].key;
 /** The player's own beats, kept in this browser. */
 let myBeats = loadMyBeats();
 /** Synth notes held down now, by key or finger. */
@@ -124,12 +140,23 @@ const view = new View(
       save: saveBeat,
       remove: deleteBeat,
     },
+    project: {
+      openProject,
+      newProject: startProject,
+      renameProject: (i) => renameEntry(store.projects, i, "project"),
+      removeProject: deleteProject,
+      openBlock,
+      addBlock: newBlock,
+      renameBlock: (i) => renameEntry(project.blocks, i, "block"),
+      removeBlock: deleteBlock,
+    },
   },
   () => view.updateLayers(looper),
 );
 view.updateLayers(looper);
 view.piano.showTranspose(looper.canTranspose(-1), looper.canTranspose(1));
 view.showMyBeats(myBeats);
+view.showProjects(store);
 view.showKit(kit, selectedPad);
 view.setMode(mode);
 view.showInstruments(instruments);
@@ -137,7 +164,7 @@ showPiano();
 view.piano.showKey(musicalKey);
 showPianoInGrid();
 
-// Saving: the kit and the loop are saved shortly after each change, and when the page goes away.
+// Saving: the open project (kit, sounds, tempo, the open block) is saved shortly after each change, and when the page goes away.
 
 let saveTimer: number | undefined;
 
@@ -148,7 +175,18 @@ function scheduleSave(): void {
 
 function saveNow(): void {
   clearTimeout(saveTimer);
-  saveSession(kit, instruments, looper.exportLoop());
+  capture();
+  saveProjects(store);
+}
+
+/** Writes what's being played and edited into the open project and its open block. */
+function capture(): void {
+  project.kit = kit;
+  project.instruments = instruments;
+  project.bpm = looper.bpm;
+  const block = project.blocks[project.open];
+  block.loop = looper.exportLoop();
+  block.key = { ...musicalKey };
 }
 
 window.addEventListener("pagehide", saveNow);
@@ -455,6 +493,106 @@ function deleteBeat(name: string): void {
   view.showMyBeats(myBeats);
 }
 
+// Projects and blocks. Nothing opens while recording; the loop stops when another block opens.
+
+/** Puts the open project's open block in the looper: stopped, at the project's tempo, in the block's key. */
+function showBlock(): void {
+  releaseAllNotes();
+  const block = project.blocks[project.open];
+  const quantize = looper.quantize;
+  looper.importLoop(block.loop);
+  looper.bpm = project.bpm;
+  looper.quantize = quantize;
+  if (view.editorOpen) view.closeEditor();
+  setKey(block.key);
+  view.showProjects(store);
+  edit(() => {});
+}
+
+/** Shows the open project: its kit and instrument sounds, then its open block. */
+function showProject(): void {
+  project = store.projects[store.current];
+  kit = project.kit;
+  instruments = project.instruments;
+  for (const id of INSTRUMENT_IDS) octaves[id] = fitOctave(octaves[id], instruments[id].sound);
+  view.showKit(kit, selectedPad);
+  view.showInstruments(instruments);
+  showPiano();
+  void loadKitSamples();
+  showBlock();
+}
+
+function openBlock(index: number): void {
+  if (looper.recording || index === project.open || !project.blocks[index]) return;
+  capture();
+  project.open = index;
+  showBlock();
+}
+
+function newBlock(): void {
+  if (looper.recording) return;
+  capture();
+  addBlock(project);
+  showBlock();
+}
+
+function deleteBlock(index: number): void {
+  const block = project.blocks[index];
+  if (looper.recording || !block || !confirm(`Delete the block “${block.name}”?`)) return;
+  const wasOpen = index === project.open;
+  if (!wasOpen) capture();
+  if (!removeBlock(project, index)) return;
+  if (wasOpen) return showBlock();
+  view.showProjects(store);
+  scheduleSave();
+}
+
+function openProject(index: number): void {
+  if (looper.recording || index === store.current || !store.projects[index]) return;
+  capture();
+  store.current = index;
+  showProject();
+}
+
+function startProject(): void {
+  if (looper.recording) return;
+  const name = prompt("Name for the new project", freeName("Project", store.projects));
+  if (name === null) return;
+  if (!nameFree(store.projects, name)) {
+    alert("That name is empty or another project has it already.");
+    return;
+  }
+  capture();
+  store.projects.push(newProject(name));
+  store.current = store.projects.length - 1;
+  showProject();
+}
+
+function deleteProject(index: number): void {
+  const doomed = store.projects[index];
+  if (looper.recording || !doomed || !confirm(`Delete the project “${doomed.name}” with all its blocks?`)) return;
+  const wasOpen = index === store.current;
+  if (!wasOpen) capture();
+  if (!removeProject(store, index)) return;
+  if (wasOpen) return showProject();
+  view.showProjects(store);
+  scheduleSave();
+}
+
+/** Asks for a new name for a project or block; refused when empty or taken. */
+function renameEntry(list: { name: string }[], index: number, what: "project" | "block"): void {
+  const entry = list[index];
+  if (looper.recording || !entry) return;
+  const name = prompt(`New name for the ${what} “${entry.name}”`, entry.name);
+  if (name === null) return;
+  if (!rename(list, index, name)) {
+    alert(`That name is empty or another ${what} has it already.`);
+    return;
+  }
+  view.showProjects(store);
+  scheduleSave();
+}
+
 /** The audio-clock time the player was hearing at `pressedAt` (an event's timestamp), for recording. */
 function heardAt(pressedAt?: number): number {
   const audio = engine!;
@@ -523,6 +661,10 @@ function dispatch(action: Action, pressedAt?: number): void {
       }
       if (view.beatsOpen) {
         view.showBeats(false);
+        return;
+      }
+      if (view.projectOpen) {
+        view.showProject(false);
         return;
       }
       looper.clear();

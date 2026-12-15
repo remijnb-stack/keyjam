@@ -1530,3 +1530,27 @@ button.save-beat {
 .stage .piano-bar select {
   min-height: 40px;
 }
+
+/* Project block: projects and the open project's blocks */
+
+button.project-button {
+  max-width: 260px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.project-panel button.add-entry {
+  align-self: flex-start;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+}
+
+header button.project-button {
+  margin-left: auto;
+  align-self: center;
+}
+
+header button.project-button + .mode-switch {
+  margin-left: 0;
+}

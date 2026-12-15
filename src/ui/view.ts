@@ -1,5 +1,5 @@
 // The screen: transport bar, beat display, the 4x4 pads or the piano, the
-// side bar (Beats, Sound and Layers), the layer editor and the key help. Built once; `render` runs every
+// side bar (Projects, Beats, Sound and Layers), the layer editor and the key help. Built once; `render` runs every
 // animation frame and only touches what changed. On a phone held upright the
 // play controls, beat display and pads fill the screen, and the rest is below.
 
@@ -13,6 +13,8 @@ import { instrumentRoles, type Instruments, type SynthSettings } from "../synthS
 import { SYNTH_SOUNDS } from "../synthSounds";
 import type { MyBeat } from "../myBeats";
 import { type BeatsHandlers, BeatsPanel } from "./beats";
+import { type ProjectHandlers, ProjectPanel } from "./projects";
+import type { ProjectStore } from "../projects";
 import { button, h, keysOrTouch, setText } from "./dom";
 import { Editor, type EditorHandlers, type PianoContext } from "./editor";
 import { type InstrumentHandlers, InstrumentPanel } from "./instrument";
@@ -35,6 +37,7 @@ interface Parts {
   undo: HTMLElement;
   clear: HTMLElement;
   beats: HTMLElement;
+  project: HTMLElement;
   timeline: HTMLElement;
   pads: HTMLElement;
   piano: HTMLElement;
@@ -62,6 +65,7 @@ export interface ViewHandlers {
   /** Drums or piano (Tab, or the switch at the top). */
   mode(mode: Mode): void;
   beats: Omit<BeatsHandlers, "close">;
+  project: Omit<ProjectHandlers, "close">;
   piano: PianoHandlers;
 }
 
@@ -72,6 +76,8 @@ export class View {
   private readonly instrumentPanel: InstrumentPanel;
   private readonly beatsPanel: BeatsPanel;
   private readonly beatsButton: HTMLButtonElement;
+  private readonly projectPanel: ProjectPanel;
+  private readonly projectButton: HTMLButtonElement;
   private readonly flashTimers = new Set<number>();
   private readonly overlay: HTMLElement;
   private readonly overlayText: HTMLElement;
@@ -114,6 +120,8 @@ export class View {
     this.instrumentPanel = new InstrumentPanel(handlers.instrument);
     this.beatsPanel = new BeatsPanel({ ...handlers.beats, close: () => this.showBeats(false) });
     this.beatsButton = button("Beats", "Ready-made beats to start from (B)", act({ type: "beats" }), "toggle");
+    this.projectPanel = new ProjectPanel({ ...handlers.project, close: () => this.showProject(false) });
+    this.projectButton = button("Project", "Your projects and their blocks", () => this.showProject(!this.projectOpen), "toggle project-button");
     this.editor = new Editor(rows.flat(), {
       ...handlers.editor,
       close: () => this.closeEditor(),
@@ -182,7 +190,7 @@ export class View {
       ["Enter", "play / stop"],
       ["Backspace", "remove last layer"],
       ["Ctrl+Z", "undo"],
-      ["Esc", "close editor, sound or beats / clear all"],
+      ["Esc", "close editor, sound, beats or projects / clear all"],
       ["M", "metronome"],
       ["↑ ↓", "tempo (Shift: ±10)"],
       ["Tab", "drums / piano"],
@@ -268,11 +276,12 @@ export class View {
       undo,
       clear,
       beats: this.beatsButton,
+      project: this.projectButton,
       timeline: h("section", { class: "timeline" }, h("div", { class: "timeline-info" }, this.status, this.layerCount), this.beats),
       pads: grid,
       piano: this.piano.el,
       // The Sound block shows the selected pad in drum mode and the instrument in piano mode.
-      side: h("div", { class: "side" }, this.beatsPanel.el, this.soundPanel.el, this.instrumentPanel.el, this.panel.el),
+      side: h("div", { class: "side" }, this.projectPanel.el, this.beatsPanel.el, this.soundPanel.el, this.instrumentPanel.el, this.panel.el),
       help,
       audio,
     };
@@ -294,7 +303,7 @@ export class View {
       p.controls.replaceChildren(p.tempo, p.toggles, p.transport);
       p.main.replaceChildren(
         h("div", { class: "stage" }, p.header, p.controls, p.timeline, p.pads, p.piano),
-        h("section", { class: "more" }, p.bars, this.quantizeButton, p.clear, p.beats),
+        h("section", { class: "more" }, p.bars, this.quantizeButton, p.clear, p.beats, p.project),
         p.side,
         this.editor.el,
         p.help,
@@ -304,6 +313,8 @@ export class View {
       p.toggles.replaceChildren(this.metronomeButton, this.quantizeButton);
       p.transport.replaceChildren(this.recordButton, this.playButton, p.undo, p.clear);
       p.controls.replaceChildren(p.tempo, p.bars, p.toggles, p.beats, p.transport);
+      // The open project and block are named in the header, left of Drums | Piano.
+      p.header.lastElementChild!.before(p.project);
       p.main.replaceChildren(
         p.header,
         p.controls,
@@ -338,6 +349,23 @@ export class View {
   /** Lists the player's own beats in the Beats block. */
   showMyBeats(beats: readonly MyBeat[]): void {
     this.beatsPanel.showMine(beats);
+  }
+
+  get projectOpen(): boolean {
+    return this.projectPanel.open;
+  }
+
+  /** Lists the projects and blocks, and names the open ones on the Project button. */
+  showProjects(store: ProjectStore): void {
+    this.projectPanel.showStore(store);
+    const project = store.projects[store.current];
+    setText(this.projectButton, `${project.name} · ${project.blocks[project.open].name}`);
+  }
+
+  /** Opens or closes the Project block. */
+  showProject(open: boolean): void {
+    this.projectPanel.show(open);
+    this.projectButton.classList.toggle("on", open);
   }
 
   /** Opens or closes the Beats block. */
@@ -475,6 +503,7 @@ export class View {
     this.quantizeButton.classList.toggle("on", looper.quantize);
     this.recordButton.classList.toggle("on", looper.recording);
     this.beatsPanel.setState(looper.recording, looper.layers.every(isEmpty));
+    this.projectPanel.setRecording(looper.recording);
     setText(this.playButton, looper.running ? "■ Stop" : "▶ Play");
 
     const count = looper.layerCount;
