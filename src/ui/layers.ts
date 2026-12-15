@@ -1,5 +1,5 @@
 // The Layers side bar: a card per layer with a mini timeline of its hits and
-// notes, and mute, solo and delete buttons. Clicking a card opens it in the
+// notes, and mute, solo and delete buttons (and ♫, find chords, on a layer with notes). Clicking a card opens it in the
 // editor. + Layer adds an empty layer to fill in the editor; the WAV button
 // exports the loop.
 
@@ -13,6 +13,8 @@ export interface LayerHandlers {
   mute(id: number): void;
   solo(id: number): void;
   remove(id: number): void;
+  /** Find chords for the layer's notes: they become the block's chord guide. */
+  findChords(id: number): void;
   open(id: number): void;
   /** Add an empty layer and open it in the editor. */
   add(): void;
@@ -115,6 +117,9 @@ export class LayersPanel {
           h(
             "span",
             { class: "layer-buttons" },
+            ...(layer.notes.length > 0
+              ? [button("♫", "Find chords for this riff: they become the block's chord guide", () => this.handlers.findChords(layer.id), "small find-chords")]
+              : []),
             button("M", "Mute", () => this.handlers.mute(layer.id), `small mute${layer.muted ? " on" : ""}`),
             button("S", "Solo", () => this.handlers.solo(layer.id), `small solo${layer.soloed ? " on" : ""}`),
             button("✕", "Delete layer (Ctrl+Z brings it back)", () => this.handlers.remove(layer.id), "small"),
