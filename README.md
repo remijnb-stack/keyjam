@@ -128,6 +128,28 @@ remembered in this browser. Recorded chords become ordinary notes, which you
 can change in the grid. Chord help is for the computer keyboard; the phone
 plays single notes.
 
+### Chord guide
+
+Above the piano keys, **Chords** picks a progression for the open block.
+Only ones that fit its key are listed (six for major, six for minor and
+minor pentatonic), shown with their chords, like *Pop · C G Am F* or
+*Epic · Am F C G*. The strip then shows a chord per bar, with a playhead.
+When the progression has more chords than the block has bars, the chords
+get shorter (four chords in two bars: half a bar each); in a longer block it
+repeats. Click a chord in the strip to pick another one there; the
+progression is then your own. It belongs to the block, is saved with the
+project, and `Ctrl+Z` undoes picking or changing it.
+
+It plays nothing by itself; you play, in your own rhythm:
+
+- With chord help on, the key of the chord that is now has a yellow frame,
+  and the next one blinks just before it comes. Stopped, the first chord
+  counts.
+- **Follow** (or `V`) makes every chord key play the chord that is now, so
+  you only play the rhythm. `K L ;` play it an octave up and `Shift` makes it
+  a seventh chord. A chord played just before a change already gets the new
+  one. Follow turns chord help on.
+
 Notes you play while recording go into the layer, with how long you held
 them, and quantize also snaps their length to 1/16 notes. A layer can hold
 drums and notes together: switch with `Tab` while recording.

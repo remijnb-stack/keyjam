@@ -6,7 +6,7 @@
 // other keys are dimmed but still play. With chord help on (on a computer)
 // the white keys are named after the chord they play and the black keys rest.
 
-import { chordFor, degreeAt } from "../chords";
+import { CHORD_OFFSETS, chordFor, degreeAt } from "../chords";
 import { cOf, INSTRUMENT_IDS, type InstrumentId, isBlack, noteName, type SoundRole } from "../instruments";
 import { INSTRUMENT_KEYS, PIANO_KEYS } from "../input/keyboard";
 import { placeInKey, ROOTS, SCALES, type ScaleId } from "../scales";
@@ -64,6 +64,9 @@ export class Piano {
   private readonly lit = new Map<number, number>();
   /** With chord help: how many held chords play each key's note. */
   private readonly tones = new Map<number, number>();
+  /** With a chord guide: the degree of the chord that is now, and of the next one just before it comes. */
+  private guideNow: number | null = null;
+  private guideNext: number | null = null;
   private playing: PianoInstrument = { instrument: "lead", octave: 4, octaves: { min: 3, max: 6 }, role: "lead" };
   private lowest = cOf(4);
   private readonly rootSelect: HTMLSelectElement;
@@ -216,6 +219,19 @@ export class Piano {
     this.paint();
   }
 
+  /** Puts a strip (the chord guide) between the piano's bar and its keys. */
+  addAboveKeys(el: HTMLElement): void {
+    this.el.insertBefore(el, this.keyArea);
+  }
+
+  /** With chord help: lights the key of the chord that is now, and blinks the next one (degrees, or null). */
+  setGuide(now: number | null, next: number | null): void {
+    if (now === this.guideNow && next === this.guideNext) return;
+    this.guideNow = now;
+    this.guideNext = next;
+    this.paint();
+  }
+
   /** Lights a note while the loop plays it. */
   light(note: number, on: boolean): void {
     this.count(this.lit, note, on);
@@ -272,6 +288,8 @@ export class Piano {
       for (const el of els) {
         el.classList.toggle("down", down);
         el.classList.toggle("tone", (this.tones.get(offset) ?? 0) > 0);
+        el.classList.toggle("guide-now", this.chordsActive && this.guideNow !== null && offset === CHORD_OFFSETS[this.guideNow]);
+        el.classList.toggle("guide-next", this.chordsActive && this.guideNext !== null && offset === CHORD_OFFSETS[this.guideNext]);
         el.classList.toggle("lit", lit);
         el.classList.toggle("root", place === "root");
         el.classList.toggle("out", place === "out");

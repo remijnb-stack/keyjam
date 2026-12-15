@@ -815,3 +815,36 @@ describe("transpose", () => {
     expect(looper.transpose(1, A_MINOR)).toBeNull();
   });
 });
+
+describe("chord progression", () => {
+  const pop = { name: "Pop", chords: [0, 4, 5, 3].map((degree) => ({ degree, seventh: false, beats: 4 })) };
+
+  it("is set and removed as undo steps, and saved with the loop", () => {
+    const looper = new Looper();
+    expect(looper.progression).toBeNull();
+    expect(looper.exportLoop().progression).toBeUndefined();
+    looper.setProgression(pop);
+    expect(looper.exportLoop().progression).toEqual(pop);
+    looper.setProgression(null);
+    expect(looper.progression).toBeNull();
+    looper.undo(0);
+    expect(looper.progression).toEqual(pop);
+    looper.undo(0);
+    expect(looper.progression).toBeNull();
+  });
+
+  it("comes back with a saved loop, and stays when a beat without one is picked", () => {
+    const looper = new Looper();
+    looper.importLoop({ ...looper.exportLoop(), progression: pop });
+    expect(looper.progression).toEqual(pop);
+    looper.replaceLoop({ ...looper.exportLoop(), progression: undefined }, 0, { root: 0, scale: "major" });
+    expect(looper.progression).toEqual(pop);
+  });
+
+  it("can't change while recording", () => {
+    const looper = new Looper();
+    looper.toggleRecord(0);
+    expect(looper.setProgression(pop)).toBe(false);
+    expect(looper.progression).toBeNull();
+  });
+});

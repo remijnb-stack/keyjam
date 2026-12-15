@@ -1513,6 +1513,113 @@ button.save-beat {
   box-shadow: inset 0 10px 0 var(--synth);
 }
 
+/* With a chord guide: the key of the chord that is now, and the next one blinking just before it comes. */
+.piano.chords .piano-key.white.guide-now {
+  outline: 3px solid var(--root);
+  outline-offset: -3px;
+}
+
+.piano.chords .piano-key.white.guide-next {
+  animation: guide-blink 0.25s steps(1) infinite;
+}
+
+@keyframes guide-blink {
+  50% {
+    outline: 3px dashed var(--root);
+    outline-offset: -3px;
+  }
+}
+
+/* The chord guide between the piano's bar and its keys. */
+.guide {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.guide-label {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.guide-pick {
+  max-width: 260px;
+}
+
+.guide-track {
+  position: relative;
+  flex: 1;
+  height: 34px;
+  border-radius: 6px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+
+.guide.empty .guide-track {
+  visibility: hidden;
+}
+
+.guide-chord {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  margin: 0;
+  padding: 0 6px;
+  border: 0;
+  border-right: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: center;
+  text-align-last: center;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.guide-chord:hover:not(:disabled) {
+  background: var(--panel-2);
+}
+
+.guide-chord.now {
+  background: color-mix(in srgb, var(--root) 30%, var(--panel));
+}
+
+.guide-chord.next {
+  animation: guide-cell-blink 0.25s steps(1) infinite;
+}
+
+@keyframes guide-cell-blink {
+  50% {
+    background: color-mix(in srgb, var(--root) 18%, var(--panel));
+  }
+}
+
+.guide-chord option {
+  background: var(--panel);
+  color: var(--text);
+}
+
+.guide-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--text);
+  pointer-events: none;
+}
+
+/* The chord guide and chord help are for the computer keyboard only. */
+.stage .guide {
+  display: none;
+}
+
 /* Chord help is for the computer keyboard only. */
 .stage .chords-toggle {
   display: none;

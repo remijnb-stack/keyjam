@@ -21,6 +21,7 @@ import { button, h, keysOrTouch, setText } from "./dom";
 import { Editor, type EditorHandlers, type PianoContext } from "./editor";
 import { type InstrumentHandlers, InstrumentPanel } from "./instrument";
 import { type LayerHandlers, LayersPanel } from "./layers";
+import { Guide, type GuideHandlers } from "./guide";
 import { Piano, type PianoHandlers } from "./piano";
 import { type SoundHandlers, SoundPanel } from "./sound";
 
@@ -73,6 +74,7 @@ export interface ViewHandlers {
   beats: Omit<BeatsHandlers, "close">;
   project: Omit<ProjectHandlers, "close">;
   piano: PianoHandlers;
+  guide: GuideHandlers;
 }
 
 export class View {
@@ -111,6 +113,8 @@ export class View {
   private mode: Mode = "drums";
   private songOn = false;
   readonly piano: Piano;
+  /** The chord guide, between the piano's bar and its keys. */
+  readonly guide: Guide;
 
   constructor(
     root: HTMLElement,
@@ -209,6 +213,7 @@ export class View {
       ["B", "beats"],
       ["Z X", "octave (piano)"],
       ["C", "chord help on / off (piano; Shift: seventh chords)"],
+      ["V", "follow the chord guide (piano)"],
       ["1 – 0", "instrument (piano)"],
     ];
     const help = h(
@@ -262,6 +267,8 @@ export class View {
     this.overlay.addEventListener("click", () => handlers.start());
 
     this.piano = new Piano(handlers.piano);
+    this.guide = new Guide(handlers.guide);
+    this.piano.addAboveKeys(this.guide.el);
     const modeSwitch = h("div", { class: "group segmented mode-switch", "aria-label": "Drums or piano" });
     for (const [mode, label] of [
       ["drums", "Drums"],
