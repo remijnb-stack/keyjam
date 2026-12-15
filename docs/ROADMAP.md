@@ -217,7 +217,49 @@ this order.
 - [x] Own beats are listed under the built-in ones and load the same way; ✕
       deletes one after a confirm. Kept in this browser
 
-## v3: RGB keyboard
+## v3: projects and a timeline
+
+Longer pieces than one loop, built from blocks on a timeline, with a block
+able to play in another key. On a computer only (not the phone layout). Five
+pull requests, in this order; each is playable on its own.
+
+**Projects and blocks (v3a)**
+- [x] Projects are the top level: a name, one tempo, its own kit and
+      instrument sounds, and its own blocks. Several projects in this
+      browser: new, open, rename, delete
+- [x] A block is a loop of 1, 2 or 4 bars with layers and the piano's key.
+      Drums and Piano edit the open block, and Play plays only that block.
+      Picking a beat (built-in or My beats) fills the open block with a copy
+- [x] The loop from before projects becomes Block 1 of a first project, with
+      the kit, instruments and key
+
+**Timeline (v3b)**
+- [ ] A third view, *Song* (Drums | Piano | Song; `Tab` stays Drums/Piano):
+      four tracks with M and S, up to 16 bars, blocks snap to whole bars
+- [ ] Drag a block from the list onto a track; drag a placed block to another
+      bar or track; drag its right edge to repeat it; `Alt`+drag copies,
+      `Delete` removes, `Ctrl+Z` undoes. Double-click opens the block
+- [ ] Play runs from bar 1 to the end of the last block and starts over;
+      clicking the bar ruler starts there. One tempo for the whole project
+- [ ] Record in Song: choose a track and drag over the bars, press Rec, hear
+      the whole piece with a count-in, and a new block of that length lands
+      on the track. Blocks may also be 8 or 16 bars long
+
+**Key, volume and fades (v3c)**
+- [ ] Per placed block (in the side bar after a click): key ▼ ▲ in semitones
+      (notes only, drums stay; the block shows e.g. "A → D"), volume, fade
+      in and fade out. The block itself doesn't change
+
+**Pitch and effects (v3d)**
+- [ ] Per placed block: pitch ±12 semitones, drums too, without changing the
+      tempo; Drive, Reverb and Delay over the whole block
+
+**Export (v3e)**
+- [ ] The whole project as one WAV, from start to end
+
+**Not in v3:** chord help (one key plays a whole chord), the phone.
+
+## v4: RGB keyboard
 
 - [ ] The same lighting on the real keyboard keys, plus a short flash on each press
 - [ ] **Open question:** which keyboard (brand, model, operating system, RGB

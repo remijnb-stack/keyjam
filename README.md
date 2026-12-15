@@ -237,8 +237,32 @@ change as long as every layer is empty.
 **Quantize 1/16** snaps what you record to the nearest 1/16 note, so loops
 sound tight even when your timing isn't. Turn it off to keep your exact timing.
 
-Your kit, your instruments and your last loop (layers, hit volumes, mute and
-solo, tempo, loop length) are saved in this browser, so they're still there after a reload.
+Your projects are saved in this browser as you play, so they're still there
+after a reload.
+
+## Projects and blocks
+
+Everything you make belongs to a project. A project has one tempo, its own
+kit and instrument sounds, and its own **blocks**. A block is a loop of 1, 2
+or 4 bars with its layers and the piano's root and scale. Drums and Piano
+always edit the open block; the button left of **Drums | Piano** names the
+open project and block, and opens the **Projects** block in the side bar
+(`Esc` closes it).
+
+- Click a project or block to open it; the loop stops. **+ Project** starts
+  an empty project with the default sounds; **+ Block** adds an empty block
+  in the open block's key and opens it.
+- **✎** renames, **✕** deletes after asking. A project keeps at least one
+  block, and there's always one project.
+- Picking a beat fills the open block with a copy of it. Changing the block
+  later never changes the beat, and the other way round. To add a beat as a
+  new block, press **+ Block** first.
+- Changing a sound (the kit or an instrument) changes it in the open project
+  only, so another project keeps sounding as you left it.
+- Nothing opens while you're recording.
+
+Your loop from before projects existed became **Block 1** of **My project**,
+with your kit, instruments and key.
 
 ## Saving a loop as a file
 
@@ -287,8 +311,10 @@ Vite + TypeScript, no framework. Sound runs on the Web Audio API.
 - `src/beats.ts` holds the built-in beats, written as readable step patterns, and turns
   one into a loop.
 - `src/myBeats.ts` keeps the player's own beats in the browser.
-- `src/storage.ts` saves the kit and loop in the browser and checks what it reads back.
-- `src/ui/view.ts` draws the screen; `beats.ts`, `sound.ts`, `instrument.ts` and `layers.ts` are the side bar,
+- `src/projects.ts` keeps the projects and their blocks in the browser and checks what it
+  reads back; `src/storage.ts` checks a saved kit, instruments and loop (and reads the
+  session from before projects).
+- `src/ui/view.ts` draws the screen; `projects.ts`, `beats.ts`, `sound.ts`, `instrument.ts` and `layers.ts` are the side bar,
   `editor.ts` the grid, `piano.ts` the piano.
 
 Merging to `main` publishes the site to GitHub Pages. Plans are in
