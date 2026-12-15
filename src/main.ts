@@ -31,7 +31,9 @@ import {
   place,
   placement,
   remove as removePlacement,
+  DEFAULT_SETTINGS,
   resize as resizePlacement,
+  setPlacement,
   type Song,
   songBars,
   songEvents,
@@ -179,6 +181,15 @@ const view = new View(
       mute: (track) => songEdit(() => (toggleTrackMute(project.song, track), true), false),
       solo: (track) => songEdit(() => (toggleTrackSolo(project.song, track), true), false),
     },
+    placement: {
+      // One drag of a slider, or ▼ ▲ pressed in a row, is one undo step.
+      set: (id, change) => songEdit(() => setPlacement(project.song, id, change), true, `${id}:${Object.keys(change).join()}`),
+      reset: (id) => songEdit(() => setPlacement(project.song, id, DEFAULT_SETTINGS)),
+      close: () => {
+        selectedPlacement = null;
+        showSong();
+      },
+    },
     piano: {
       press: noteOn,
       release: noteOff,
@@ -293,7 +304,7 @@ function playEvent(out: AudioEngine | Mixer, event: LoopEvent, time: number): vo
   if (event.kind === "click") {
     out.click(event.accent, time);
   } else if (event.kind === "note") {
-    out.playNote(patchFor(event.sound), event.note, time, (event.length * 60) / looper.bpm, event.velocity);
+    out.playNote(patchFor(event.sound), event.note, time, (event.length * 60) / looper.bpm, event.velocity, event.ramp);
   } else {
     const pad = PAD_BY_ID.get(event.pad);
     if (pad) out.playPad(pad, kit[pad.id], { time, velocity: event.velocity });
@@ -696,23 +707,31 @@ function setSongView(on: boolean): void {
 function showSong(): void {
   view.showSong({
     song: project.song,
-    blocks: project.blocks.map((b) => ({ id: b.id, name: b.name, bars: b.loop.bars })),
+    blocks: project.blocks.map((b) => ({ id: b.id, name: b.name, bars: b.loop.bars, root: b.key.root })),
     selected: selectedPlacement,
     range: songRange,
     recording: songRecording,
   });
+  const p = songView && selectedPlacement !== null ? placement(project.song, selectedPlacement) : undefined;
+  const block = p && project.blocks.find((b) => b.id === p.block);
+  view.showPlacement(p && block ? { placement: p, blockName: block.name, key: block.key } : null);
 }
+
+/** The last song edit's merge key: edits with the same key in a row share one undo step. */
+let lastSongEdit: string | null = null;
 
 /**
  * Changes the song: `change` returns false when refused (doesn't fit), and the
  * song is drawn as it is either way. With `undoable`, Ctrl+Z in the Song view
- * takes it back.
+ * takes it back; edits in a row with the same `mergeKey` are one step.
  */
-function songEdit(change: () => boolean, undoable = true): void {
+function songEdit(change: () => boolean, undoable = true, mergeKey: string | null = null): void {
   if (songRecording !== null) return showSong();
   const before = copySong(project.song);
+  const merging = mergeKey !== null && mergeKey === lastSongEdit;
+  lastSongEdit = mergeKey;
   if (change()) {
-    if (undoable) songHistory.push(before);
+    if (undoable && !merging) songHistory.push(before);
     refreshSongPlayer();
     scheduleSave();
   }
@@ -842,7 +861,8 @@ function songAction(action: Action, now: number): boolean {
       const before = songHistory.pop();
       if (before) {
         project.song = before;
-        selectedPlacement = null;
+        lastSongEdit = null;
+        if (selectedPlacement !== null && !placement(before, selectedPlacement)) selectedPlacement = null;
         refreshSongPlayer();
         scheduleSave();
         showSong();

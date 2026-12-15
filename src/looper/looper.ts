@@ -67,7 +67,16 @@ export interface Layer extends Recording {
 
 export type LoopEvent =
   | { kind: "pad"; pad: string; beat: number; velocity: number }
-  | { kind: "note"; sound: InstrumentId; note: number; beat: number; length: number; velocity: number }
+  | {
+      kind: "note";
+      sound: InstrumentId;
+      note: number;
+      beat: number;
+      length: number;
+      velocity: number;
+      /** A fade over the note: its volume goes from `from` to `to` (times velocity) over its length. */
+      ramp?: { from: number; to: number };
+    }
   | { kind: "click"; accent: boolean; beat: number };
 
 /** A key held down while recording: becomes a note when it's let go. */

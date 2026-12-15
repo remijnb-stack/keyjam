@@ -13,6 +13,8 @@ import {
   songBars,
   songEvents,
   SongPlayer,
+  fadeAt,
+  setPlacement,
   toggleMute,
   toggleSolo,
   trackAudible,
@@ -126,6 +128,58 @@ describe("the song's sounds", () => {
     );
     expect(broken.placements.map((p) => p.id)).toEqual([4]);
     expect(broken.nextId).toBe(5);
+  });
+});
+
+describe("key, volume and fades of a placed block", () => {
+  it("starts as made, and keeps settings in range with the fades fitting together", () => {
+    const song = emptySong();
+    const p = place(song, 7, 0, 0, 2)!; // 8 beats
+    expect(p).toMatchObject({ transpose: 0, volume: 1, fadeIn: 0, fadeOut: 0 });
+    setPlacement(song, p.id, { transpose: 20, volume: 3, fadeIn: 3.4 });
+    expect(p).toMatchObject({ transpose: 12, volume: 1.5, fadeIn: 3 });
+    setPlacement(song, p.id, { fadeOut: 7 }); // the fade in gives way
+    expect(p).toMatchObject({ fadeIn: 1, fadeOut: 7 });
+    setPlacement(song, p.id, { fadeIn: 4 }); // now the fade out does
+    expect(p).toMatchObject({ fadeIn: 4, fadeOut: 4 });
+    resize(song, p.id, 1); // shorter: the fades shrink to fit
+    expect(p.fadeIn + p.fadeOut).toBeLessThanOrEqual(4);
+  });
+
+  it("a copy takes the settings along", () => {
+    const song = emptySong();
+    const p = place(song, 7, 0, 0, 1)!;
+    setPlacement(song, p.id, { transpose: 5, volume: 0.5 });
+    expect(copy(song, p.id, 1, 0)).toMatchObject({ transpose: 5, volume: 0.5 });
+  });
+
+  it("fades rise from silence and fall to it", () => {
+    const p = { bars: 1, fadeIn: 2, fadeOut: 2 };
+    expect([0, 1, 2, 3, 4].map((b) => fadeAt(p, b))).toEqual([0, 0.5, 1, 0.5, 0]);
+    expect(fadeAt({ bars: 1, fadeIn: 0, fadeOut: 0 }, 2)).toBe(1);
+  });
+
+  it("moves notes with the key, and scales and ramps sounds with volume and fades", () => {
+    const song = emptySong();
+    const p = place(song, 7, 0, 0, 1)!;
+    setPlacement(song, p.id, { transpose: -2, volume: 0.5, fadeOut: 2 });
+    const events = songEvents(song, blocks);
+    expect(events.filter((e) => e.kind === "pad").map((e) => e.velocity)).toEqual([0.5, 0.5, 0.5, 0.25]);
+    // The note from beat 3 is cut at the end (beat 4) and fades from 0.5 to 0 over it.
+    expect(events.find((e) => e.kind === "note")).toEqual({
+      kind: "note",
+      sound: "bass",
+      note: 38,
+      beat: 3,
+      length: 1,
+      velocity: 0.5,
+      ramp: { from: 0.5, to: 0 },
+    });
+  });
+
+  it("reads placements from before v3c as made", () => {
+    const read = parseSong({ placements: [{ id: 1, block: 7, track: 0, bar: 0, bars: 1 }] }, new Set([7]));
+    expect(read.placements[0]).toMatchObject({ transpose: 0, volume: 1, fadeIn: 0, fadeOut: 0 });
   });
 });
 

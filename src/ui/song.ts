@@ -8,6 +8,7 @@
 // - Click the ruler to play from that bar.
 
 import { BEATS_PER_BAR } from "../looper/looper";
+import { ROOTS } from "../scales";
 import { recordLength, SONG_BARS, type Song, TRACK_COUNT } from "../song";
 import { button, h, keysOrTouch, setText } from "./dom";
 
@@ -32,7 +33,7 @@ export interface SongHandlers {
 
 export interface SongState {
   song: Song;
-  blocks: readonly { id: number; name: string; bars: number }[];
+  blocks: readonly { id: number; name: string; bars: number; root: number }[];
   selected: number | null;
   range: SongRange | null;
   /** The placement being recorded into, if any. */
@@ -160,6 +161,9 @@ export class SongPanel {
           },
           h("span", { class: "song-block-name" }, name),
           h("span", { class: "song-block-repeats" }, repeats > 1 ? `×${Number.isInteger(repeats) ? repeats : repeats.toFixed(1)}` : ""),
+          h("span", { class: "song-block-key" }, p.transpose && block ? `${ROOTS[block.root]}→${ROOTS[(((block.root + p.transpose) % 12) + 12) % 12]}` : ""),
+          h("span", { class: "song-fade in" }),
+          h("span", { class: "song-fade out" }),
           h("span", { class: "song-block-edge", title: "Drag to repeat" }),
         );
         el.dataset.id = String(p.id);
@@ -167,6 +171,9 @@ export class SongPanel {
         el.style.width = percent(p.bars);
         // A line where each repeat starts.
         el.style.setProperty("--repeat", `${(blockBars / p.bars) * 100}%`);
+        el.style.setProperty("--fade-in", `${(p.fadeIn / (p.bars * BEATS_PER_BAR)) * 100}%`);
+        el.style.setProperty("--fade-out", `${(p.fadeOut / (p.bars * BEATS_PER_BAR)) * 100}%`);
+        if (p.volume !== 1) el.title += ` · volume ${Math.round(p.volume * 100)}%`;
         items.push(el);
       }
       if (state.range?.track === track) items.push(this.rangeEl(state.range));

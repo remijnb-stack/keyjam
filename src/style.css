@@ -1788,3 +1788,71 @@ button.song-bar {
 .song-playhead[hidden] {
   display: none;
 }
+
+.song-block-key {
+  color: var(--text);
+  font-size: 0.72rem;
+  opacity: 0.85;
+}
+
+/* Fades darken the start and end of a placed block. */
+.song-fade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.song-fade.in {
+  left: 0;
+  width: var(--fade-in, 0%);
+  background: linear-gradient(to right, rgb(0 0 0 / 0.8), transparent);
+}
+
+.song-fade.out {
+  right: 0;
+  width: var(--fade-out, 0%);
+  background: linear-gradient(to left, rgb(0 0 0 / 0.8), transparent);
+}
+
+.placement-key-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+
+.placement-key-row .slider-label {
+  width: 52px;
+  color: var(--muted);
+}
+
+.placement-key-row button.small {
+  width: 28px;
+  padding: 3px 0;
+  font-size: 0.7rem;
+}
+
+.placement-key {
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.placement-semitones {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+/* Room for "Fade out" and "1 bar 2 beats". */
+.placement-panel .slider {
+  grid-template-columns: 62px minmax(0, 1fr) 86px;
+}
+
+.placement-key-row {
+  flex-wrap: wrap;
+}
+
+.placement-key-row .slider-label {
+  width: 62px;
+}

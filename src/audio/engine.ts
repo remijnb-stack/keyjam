@@ -35,6 +35,8 @@ export interface PlayOptions {
   velocity?: number;
   /** Played with a key or tap, not booked by the loop. */
   live?: boolean;
+  /** Where a synth note goes instead of the mix (a fade's gain, which goes on to the mix). */
+  out?: AudioNode;
 }
 
 /** A synth note that sounds until it is released. */
@@ -127,9 +129,10 @@ export class Mixer {
   }
 
   /** Starts a synth note with `patch` (an instrument as the player shaped it); it sounds until it is released. */
-  startNote(patch: Patch, note: number, { time = this.ctx.currentTime, velocity = 1, live = false }: PlayOptions = {}): PlayingNote {
+  startNote(patch: Patch, note: number, { time = this.ctx.currentTime, velocity = 1, live = false, out }: PlayOptions = {}): PlayingNote {
     const shaper = this.shaper(patch.drive ?? 0);
-    const nodes = startSynth(this.ctx, this.out, patch, note, time, velocity, shaper);
+    const nodes = startSynth(this.ctx, out ?? this.out, patch, note, time, velocity, shaper);
+    if (out) nodes.all.push(out);
     this.send(nodes.envelope, patch.reverb ?? 0, () => this.reverb(), nodes.all);
     this.send(nodes.envelope, patch.delay ?? 0, () => this.delay(), nodes.all);
     this.track({ sources: nodes.sources, nodes: nodes.all, gain: nodes.envelope, start: time, live });
@@ -143,9 +146,20 @@ export class Mixer {
     };
   }
 
-  /** A synth note of a known length (seconds), as the loop plays it. */
-  playNote(patch: Patch, note: number, time: number, duration: number, velocity = 1): void {
-    this.startNote(patch, note, { time, velocity }).release(time + duration);
+  /**
+   * A synth note of a known length (seconds), as the loop plays it. With a
+   * `ramp` its volume moves from `from` to `to` (times velocity) over its
+   * length, for a fade in the song; it stays at `to` while it rings out.
+   */
+  playNote(patch: Patch, note: number, time: number, duration: number, velocity = 1, ramp?: { from: number; to: number }): void {
+    let out: GainNode | undefined;
+    if (ramp) {
+      out = this.ctx.createGain();
+      out.gain.setValueAtTime(ramp.from, time);
+      out.gain.linearRampToValueAtTime(ramp.to, time + duration);
+      out.connect(this.out);
+    }
+    this.startNote(patch, note, { time, velocity, out }).release(time + duration);
   }
 
   /** A short metronome blip; higher on the first beat of a bar. */
@@ -328,8 +342,8 @@ export class AudioEngine {
     return this.mixer.startNote(patch, note, options);
   }
 
-  playNote(patch: Patch, note: number, time: number, duration: number, velocity?: number): void {
-    this.mixer.playNote(patch, note, time, duration, velocity);
+  playNote(patch: Patch, note: number, time: number, duration: number, velocity?: number, ramp?: { from: number; to: number }): void {
+    this.mixer.playNote(patch, note, time, duration, velocity, ramp);
   }
 
   click(accent: boolean, time: number): void {

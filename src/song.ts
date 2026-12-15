@@ -23,7 +23,21 @@ export interface Placement {
   bar: number;
   /** How many bars it covers, at least 1. */
   bars: number;
+  /** Semitones its notes move, -12..12; drums stay. */
+  transpose: number;
+  /** 0..MAX_VOLUME, 1 as made. */
+  volume: number;
+  /** Beats it takes to rise from silence at its start, and to fall to silence at its end; 0 for none. */
+  fadeIn: number;
+  fadeOut: number;
 }
+
+/** What can be set on a placed block, in the side bar. */
+export type PlacementSettings = Pick<Placement, "transpose" | "volume" | "fadeIn" | "fadeOut">;
+
+export const TRANSPOSE_RANGE = 12;
+export const MAX_VOLUME = 1.5;
+export const DEFAULT_SETTINGS: PlacementSettings = { transpose: 0, volume: 1, fadeIn: 0, fadeOut: 0 };
 
 export interface Track {
   muted: boolean;
@@ -59,7 +73,7 @@ export function fits(song: Song, track: number, bar: number, bars: number, ignor
 /** Places a block; null when it doesn't fit there. */
 export function place(song: Song, block: number, track: number, bar: number, bars: number): Placement | null {
   if (!fits(song, track, bar, bars)) return null;
-  const placed = { id: song.nextId++, block, track, bar, bars };
+  const placed = { id: song.nextId++, block, track, bar, bars, ...DEFAULT_SETTINGS };
   song.placements.push(placed);
   return placed;
 }
@@ -82,13 +96,53 @@ export function resize(song: Song, id: number, bars: number): boolean {
   const p = placement(song, id);
   if (!p || !fits(song, p.track, p.bar, bars, id)) return false;
   p.bars = bars;
+  Object.assign(p, cleanSettings(p, p));
   return true;
+}
+
+/** Settings made valid for a placement: whole semitones in range, fades that fit in it together. */
+function cleanSettings(p: Pick<Placement, "bars">, s: PlacementSettings): PlacementSettings {
+  const beats = p.bars * BEATS_PER_BAR;
+  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Number.isFinite(v) ? v : lo));
+  const transpose = Math.round(clamp(s.transpose, -TRANSPOSE_RANGE, TRANSPOSE_RANGE));
+  const volume = clamp(s.volume, 0, MAX_VOLUME);
+  const fadeIn = Math.round(clamp(s.fadeIn, 0, beats));
+  const fadeOut = Math.round(clamp(s.fadeOut, 0, beats - fadeIn));
+  return { transpose, volume, fadeIn, fadeOut };
+}
+
+/**
+ * Changes a placed block's key, volume or fades. Out-of-range values are
+ * brought in range; a fade in leaves room for the fade out by shortening it,
+ * and the other way round. False when there's no such placement.
+ */
+export function setPlacement(song: Song, id: number, change: Partial<PlacementSettings>): boolean {
+  const p = placement(song, id);
+  if (!p) return false;
+  const next = { ...p, ...change };
+  const beats = p.bars * BEATS_PER_BAR;
+  // The fade being set wins; the other one gives way.
+  if (change.fadeIn !== undefined) next.fadeOut = Math.min(next.fadeOut, beats - Math.min(beats, Math.max(0, next.fadeIn)));
+  if (change.fadeOut !== undefined) next.fadeIn = Math.min(next.fadeIn, beats - Math.min(beats, Math.max(0, next.fadeOut)));
+  Object.assign(p, cleanSettings(p, next));
+  return true;
+}
+
+/** How loud a placed block is `beat` beats into it, from its fades: 0..1. */
+export function fadeAt(p: Pick<Placement, "bars" | "fadeIn" | "fadeOut">, beat: number): number {
+  const beats = p.bars * BEATS_PER_BAR;
+  let gain = 1;
+  if (p.fadeIn > 0) gain = Math.min(gain, beat / p.fadeIn);
+  if (p.fadeOut > 0) gain = Math.min(gain, (beats - beat) / p.fadeOut);
+  return Math.min(1, Math.max(0, gain));
 }
 
 /** Places a copy of a placed block somewhere else; null when it doesn't fit there. */
 export function copy(song: Song, id: number, track: number, bar: number): Placement | null {
   const p = placement(song, id);
-  return p ? place(song, p.block, track, bar, p.bars) : null;
+  const placed = p ? place(song, p.block, track, bar, p.bars) : null;
+  if (p && placed) Object.assign(placed, { transpose: p.transpose, volume: p.volume, fadeIn: p.fadeIn, fadeOut: p.fadeOut });
+  return placed;
 }
 
 export function remove(song: Song, id: number): boolean {
@@ -133,8 +187,9 @@ export function recordLength(bar: number, dragged: number): number {
 /**
  * Every sound of the song, by song beat: each placed block's audible layers on
  * an audible track, repeated over the bars it covers. Notes stop at the end of
- * their placement. `exclude` leaves one placement out (the one being recorded,
- * which the looper plays).
+ * their placement and move with its key; everything follows its volume and
+ * fades (a note that spans part of a fade gets a ramp). `exclude` leaves one
+ * placement out (the one being recorded, which the looper plays).
  */
 export function songEvents(song: Song, blocks: readonly { id: number; loop: SavedLoop }[], exclude?: number): LoopEvent[] {
   const events: LoopEvent[] = [];
@@ -151,13 +206,23 @@ export function songEvents(song: Song, blocks: readonly { id: number; loop: Save
       for (const layer of layers) {
         for (const hit of layer.hits) {
           const beat = offset + hit.beat;
-          if (beat < end) events.push({ kind: "pad", pad: hit.pad, beat, velocity: hit.velocity });
+          const velocity = hit.velocity * p.volume * fadeAt(p, beat - start);
+          if (beat < end && velocity > 0) events.push({ kind: "pad", pad: hit.pad, beat, velocity });
         }
         for (const n of layer.notes) {
           const beat = offset + n.beat;
-          if (beat < end) {
-            events.push({ kind: "note", sound: n.sound, note: n.note, beat, length: Math.min(n.length, end - beat), velocity: n.velocity });
-          }
+          const note = n.note + p.transpose;
+          if (beat >= end || note < 0 || note > 127) continue;
+          const length = Math.min(n.length, end - beat);
+          const from = fadeAt(p, beat - start);
+          const to = fadeAt(p, beat - start + length);
+          const velocity = n.velocity * p.volume;
+          if (velocity <= 0 || (from === 0 && to === 0)) continue;
+          events.push(
+            from === to
+              ? { kind: "note", sound: n.sound, note, beat, length, velocity: velocity * from }
+              : { kind: "note", sound: n.sound, note, beat, length, velocity, ramp: { from, to } },
+          );
         }
       }
     }
@@ -190,7 +255,18 @@ export function parseSong(value: unknown, blockIds: ReadonlySet<number>): Song {
     const bar = int(entry.bar, -1);
     const bars = int(entry.bars, -1);
     if (id < 1 || placement(song, id) || !blockIds.has(block) || !fits(song, track, bar, bars)) continue;
-    song.placements.push({ id, block, track, bar, bars });
+    // Placements saved before v3c have no key, volume or fades.
+    const num = (v: unknown, fallback: number) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
+    const settings = cleanSettings(
+      { bars },
+      {
+        transpose: num(entry.transpose, 0),
+        volume: num(entry.volume, 1),
+        fadeIn: num(entry.fadeIn, 0),
+        fadeOut: num(entry.fadeOut, 0),
+      },
+    );
+    song.placements.push({ id, block, track, bar, bars, ...settings });
     maxId = Math.max(maxId, id);
   }
   song.nextId = Math.max(maxId + 1, int(value.nextId, 1));
