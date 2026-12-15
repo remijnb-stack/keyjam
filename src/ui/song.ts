@@ -29,6 +29,8 @@ export interface SongHandlers {
   playFrom(bar: number): void;
   mute(track: number): void;
   solo(track: number): void;
+  /** ⤓ WAV: the whole song as one file. */
+  export(): void;
 }
 
 export interface SongState {
@@ -55,12 +57,15 @@ export class SongPanel {
   private readonly area: HTMLElement;
   private readonly playhead: HTMLElement;
   private readonly info: HTMLElement;
+  private readonly exportButton: HTMLButtonElement;
+  private exporting = false;
   private state: SongState | null = null;
   private drag: Drag | null = null;
 
   constructor(private readonly handlers: SongHandlers) {
     this.palette = h("div", { class: "song-palette" });
     this.info = h("span", { class: "song-info" });
+    this.exportButton = button("⤓ WAV", "Save the whole song as a WAV file", () => handlers.export(), "small-text song-export");
 
     const ruler = h("div", { class: "song-ruler" });
     for (let bar = 0; bar < SONG_BARS; bar++) {
@@ -103,7 +108,7 @@ export class SongPanel {
     this.el = h(
       "section",
       { class: "song-panel", "aria-label": "Song" },
-      h("div", { class: "song-head" }, h("h2", {}, "Song"), this.info),
+      h("div", { class: "song-head" }, h("h2", {}, "Song"), this.info, this.exportButton),
       this.palette,
       h("div", { class: "song-body" }, this.labels, h("div", { class: "song-scroll" }, this.area)),
       h(
@@ -124,6 +129,8 @@ export class SongPanel {
     const { song, blocks } = state;
     const length = Math.max(0, ...song.placements.map((p) => p.bar + p.bars));
     setText(this.info, length === 0 ? "Drag a block onto a track to start" : `${length} bar${length > 1 ? "s" : ""}`);
+    this.empty = length === 0;
+    this.updateExport();
 
     this.palette.replaceChildren(
       h("span", { class: "song-palette-label" }, "Blocks"),
@@ -179,6 +186,19 @@ export class SongPanel {
       if (state.range?.track === track) items.push(this.rangeEl(state.range));
       lane.replaceChildren(...items);
     });
+  }
+
+  /** While a WAV is being made, ⤓ WAV says so and can't be pressed again. */
+  setExporting(busy: boolean): void {
+    this.exporting = busy;
+    this.updateExport();
+  }
+
+  private empty = true;
+
+  private updateExport(): void {
+    this.exportButton.disabled = this.exporting || this.empty;
+    setText(this.exportButton, this.exporting ? "Saving…" : "⤓ WAV");
   }
 
   /** Moves the playhead to `beat` (song beats), or hides it. */

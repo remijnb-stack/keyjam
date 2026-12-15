@@ -298,6 +298,12 @@ different tracks sound together; on one track they can't overlap.
 
 Blocks can be 1, 2, 4, 8 or 16 bars long, in Drums and Piano too.
 
+**⤓ WAV** at the top of the Song view saves the whole song as one WAV file,
+as you hear it: muted tracks and layers stay silent and the metronome is left
+out. It runs from bar 1 to the end of the last block, and on until the last
+sound (a reverb, a long note) has rung out. The file is named after the
+project, the tempo and the length.
+
 ## Saving a loop as a file
 
 **⤓ WAV** in the **Layers** side bar saves one pass of the loop as a WAV
