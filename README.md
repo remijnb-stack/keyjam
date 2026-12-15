@@ -162,7 +162,7 @@ with **✕** or `Esc`.
 | `←` `→` | Transpose every note in the loop a semitone, root included (with `Shift`: an octave) |
 
 Each time you record, your playing becomes a new layer on top of the loop.
-The loop is 1, 2 or 4 bars long; pick the length before you record (or
+The loop is 1, 2, 4, 8 or 16 bars long; pick the length before you record (or
 before you fill a layer by hand).
 
 ## Beats
@@ -264,6 +264,31 @@ open project and block, and opens the **Projects** block in the side bar
 Your loop from before projects existed became **Block 1** of **My project**,
 with your kit, instruments and key.
 
+## Song
+
+**Song** (next to **Drums | Piano**) shows the open project's timeline: four
+tracks of 16 bars, with the project's blocks above them. The pads or the
+piano stay below, so you can play along; `Tab` still swaps them. Blocks on
+different tracks sound together; on one track they can't overlap.
+
+- Drag a block from the list onto a track to place it. Drag a placed block to
+  move it, or with `Alt` held to copy it. Drag its right edge to make it
+  repeat; a line shows where each repeat starts.
+- Click a placed block to select it; `Delete` (or `Backspace`) removes it,
+  `Ctrl+Z` takes back the last change to the song. Double-click opens the
+  block in Drums or Piano.
+- **M** and **S** mute and solo a track.
+- `Enter` (or **Play**) plays from bar 1 to the end of the last block and
+  starts over. Click a bar number to play from that bar.
+- **Recording over several bars:** drag over empty bars of a track (it rounds
+  up to a block length: 1, 2, 4, 8 or 16 bars) and press `Space`. After a
+  count-in you hear those bars of the song while you play, and a new block of
+  that length lands on the track. `Space` keeps the take and goes on
+  recording a new layer, `Enter` stops. `Ctrl+Z` takes it off the timeline;
+  the block stays in the list.
+
+Blocks can be 1, 2, 4, 8 or 16 bars long, in Drums and Piano too.
+
 ## Saving a loop as a file
 
 **⤓ WAV** in the **Layers** side bar saves one pass of the loop as a WAV
@@ -311,10 +336,11 @@ Vite + TypeScript, no framework. Sound runs on the Web Audio API.
 - `src/beats.ts` holds the built-in beats, written as readable step patterns, and turns
   one into a loop.
 - `src/myBeats.ts` keeps the player's own beats in the browser.
+- `src/song.ts` places blocks on the timeline, turns the song into sounds and plays it.
 - `src/projects.ts` keeps the projects and their blocks in the browser and checks what it
   reads back; `src/storage.ts` checks a saved kit, instruments and loop (and reads the
   session from before projects).
-- `src/ui/view.ts` draws the screen; `projects.ts`, `beats.ts`, `sound.ts`, `instrument.ts` and `layers.ts` are the side bar,
+- `src/ui/view.ts` draws the screen; `song.ts` the timeline, `projects.ts`, `beats.ts`, `sound.ts`, `instrument.ts` and `layers.ts` are the side bar,
   `editor.ts` the grid, `piano.ts` the piano.
 
 Merging to `main` publishes the site to GitHub Pages. Plans are in

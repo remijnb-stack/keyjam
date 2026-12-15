@@ -234,16 +234,18 @@ pull requests, in this order; each is playable on its own.
       the kit, instruments and key
 
 **Timeline (v3b)**
-- [ ] A third view, *Song* (Drums | Piano | Song; `Tab` stays Drums/Piano):
-      four tracks with M and S, up to 16 bars, blocks snap to whole bars
-- [ ] Drag a block from the list onto a track; drag a placed block to another
+- [x] A third view, *Song*, in the switch (Drums | Piano | Song): four tracks
+      with M and S, up to 16 bars, blocks snap to whole bars. The pads or
+      the piano stay below it, so you can play along; `Tab` still swaps them
+- [x] Drag a block from the list onto a track; drag a placed block to another
       bar or track; drag its right edge to repeat it; `Alt`+drag copies,
-      `Delete` removes, `Ctrl+Z` undoes. Double-click opens the block
-- [ ] Play runs from bar 1 to the end of the last block and starts over;
-      clicking the bar ruler starts there. One tempo for the whole project
-- [ ] Record in Song: choose a track and drag over the bars, press Rec, hear
-      the whole piece with a count-in, and a new block of that length lands
-      on the track. Blocks may also be 8 or 16 bars long
+      `Delete` (or `Backspace`) removes, `Ctrl+Z` undoes. Double-click opens
+      the block in Drums or Piano
+- [x] Enter plays from bar 1 to the end of the last block and starts over;
+      clicking a bar number starts there. One tempo for the whole project
+- [x] Record in Song: drag over the bars of a track, press Space, hear those
+      bars of the song with a count-in, and a new block of that length lands
+      on the track. Blocks may also be 8 or 16 bars long (in Drums and Piano too)
 
 **Key, volume and fades (v3c)**
 - [ ] Per placed block (in the side bar after a click): key ▼ ▲ in semitones

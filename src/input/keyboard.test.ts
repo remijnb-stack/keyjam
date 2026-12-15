@@ -31,6 +31,7 @@ describe("actionForKey", () => {
     expect(action(press("Space"))).toEqual({ type: "record" });
     expect(action(press("Enter"))).toEqual({ type: "play" });
     expect(action(press("Backspace"))).toEqual({ type: "dropLast" });
+    expect(action(press("Delete"))).toEqual({ type: "delete" });
     expect(action(press("Escape"))).toEqual({ type: "clear" });
     expect(action(press("KeyM"))).toEqual({ type: "metronome" });
   });
