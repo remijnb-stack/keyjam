@@ -29,3 +29,8 @@ Daarna: reggae/dub, trap, en per stijl "wat definieert hem".
 ## Stand
 - Glossary (`GLOSSARY.md`) nog niet aangemaakt: termen pas opnemen als de
   leerling ze aantoonbaar snapt (na feedback op les 1).
+
+## Waar de lessen staan
+- Bron: `learn/` op branch `claude/project-thread-6t43fq` van de keyjam-repo.
+- Gepubliceerd als artifact "Beats maken met keyjam": https://claude.ai/artifact/7KMiNVbKQZKezLrudYXuFs
+  (slug 3326fc1e-326d-42e0-96c1-d3378bd4674e). Nieuwe lessen daar bij-publiceren en in index.html zetten.
