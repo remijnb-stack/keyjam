@@ -9,6 +9,7 @@
 import type { InstrumentId } from "../instruments";
 import type { Progression } from "../progressions";
 import type { MusicalKey } from "../settings";
+import { DEFAULT_INSTRUMENTS, type Instruments, type LayerSounds, layerSounds, type SynthSettings } from "../synthSettings";
 
 export const BEATS_PER_BAR = 4;
 /** Quantize and edit grid: 4 steps per beat = 1/16 notes. */
@@ -40,7 +41,7 @@ export interface Hit {
 }
 
 export interface Note {
-  /** The instrument that plays it (keys 1–0 in piano mode), so it follows the sound the player picks for it. */
+  /** The instrument that played it (keys 1–0 in piano mode); its layer keeps that instrument's sound as it was. */
   sound: InstrumentId;
   /** MIDI note number (60 is middle C). */
   note: number;
@@ -62,6 +63,8 @@ export interface Recording {
 export interface Layer extends Recording {
   id: number;
   name: string;
+  /** The sound of each instrument its notes use, as it was when they went in. */
+  sounds: LayerSounds;
   muted: boolean;
   soloed: boolean;
 }
@@ -79,6 +82,8 @@ export type LoopEvent =
   | {
       kind: "note";
       sound: InstrumentId;
+      /** The sound it plays: its layer's copy of the instrument's settings. */
+      settings: SynthSettings;
       note: number;
       beat: number;
       length: number;
@@ -116,6 +121,8 @@ export interface SavedLoop {
     soloed: boolean;
     hits: { pad: string; beat: number; velocity: number }[];
     notes: { sound: InstrumentId; note: number; beat: number; length: number; velocity: number }[];
+    /** The sound of each instrument the notes use. Loops saved before this, and beats, have none: they take the instruments' sounds when loaded. */
+    sounds?: LayerSounds;
   }[];
   /** The chord progression the guide shows (v3.5b); loops saved before have none. */
   progression?: Progression | null;
@@ -166,6 +173,18 @@ export function isEmpty({ hits, notes }: Readonly<Recording>): boolean {
   return hits.length + notes.length === 0;
 }
 
+/**
+ * A saved loop whose layers all have their sounds: a layer without a sound for
+ * an instrument it uses (saved before layers kept sounds, or a beat) gets the
+ * instrument's sound from `instruments`.
+ */
+export function withLayerSounds(loop: SavedLoop, instruments: Instruments): SavedLoop {
+  return {
+    ...loop,
+    layers: loop.layers.map((layer) => ({ ...layer, sounds: layerSounds(layer.sounds, layer.notes, (id) => instruments[id]) })),
+  };
+}
+
 const clampVelocity = (v: number) => Math.min(1, Math.max(MIN_VELOCITY, v));
 
 const copyLayers = (layers: Layer[]): Layer[] =>
@@ -173,6 +192,7 @@ const copyLayers = (layers: Layer[]): Layer[] =>
     ...layer,
     hits: layer.hits.map((hit) => ({ ...hit })),
     notes: layer.notes.map((note) => ({ ...note })),
+    sounds: { ...layer.sounds },
   }));
 
 export class Looper {
@@ -180,6 +200,11 @@ export class Looper {
   bars: LoopBars = 2;
   quantize = true;
   metronome = true;
+  /**
+   * Each instrument's sound right now, as the player set it up. A layer
+   * copies it for an instrument when that instrument's first notes go in.
+   */
+  soundNow: (id: InstrumentId) => SynthSettings = (id) => DEFAULT_INSTRUMENTS[id];
 
   private layerList: Layer[] = [];
   /** The chord progression the guide shows, or null. */
@@ -401,6 +426,29 @@ export class Looper {
     this.layerList = this.layerList.filter((layer) => layer.id !== id);
   }
 
+  /**
+   * Gives a layer the sounds its instruments have now, for the notes it
+   * holds. One undo step; false when there is nothing to change.
+   */
+  useSoundsNow(id: number): boolean {
+    const layer = this.layer(id);
+    if (!layer || !this.soundsChanged(layer)) return false;
+    this.remember();
+    layer.sounds = layerSounds(undefined, layer.notes, this.soundNow);
+    return true;
+  }
+
+  /** Whether an instrument the layer's notes use sounds different now than in the layer. */
+  soundsChanged(layer: Layer): boolean {
+    const now = layerSounds(undefined, layer.notes, this.soundNow);
+    return JSON.stringify(now) !== JSON.stringify(layerSounds(layer.sounds, layer.notes, this.soundNow));
+  }
+
+  /** The sound a layer's note of `id` plays. */
+  soundOf(layer: Layer, id: InstrumentId): SynthSettings {
+    return layer.sounds[id] ?? this.soundNow(id);
+  }
+
   /** Clicking a grid cell: removes the pad's hits in that 1/16 step, or adds one at full volume. */
   toggleStep(id: number, pad: string, step: number): void {
     const layer = this.layer(id);
@@ -437,6 +485,7 @@ export class Looper {
     this.remember(`note-length:${id}:${sound}:${note}:${step}`);
     const placed: Note = { sound, note, beat: step / STEPS_PER_BEAT, length: 0, firstCycle: 0, velocity: 1 };
     layer.notes.push(placed);
+    layer.sounds[sound] ??= { ...this.soundNow(sound) };
     return this.fitLength(layer, placed, step, steps);
   }
 
@@ -537,6 +586,7 @@ export class Looper {
         soloed: layer.soloed,
         hits: layer.hits.map(({ pad, beat, velocity }) => ({ pad, beat, velocity })),
         notes: layer.notes.map(({ sound, note, beat, length, velocity }) => ({ sound, note, beat, length, velocity })),
+        sounds: layerSounds(layer.sounds, layer.notes, this.soundNow),
       })),
       ...(this.chordProgression ? { progression: this.chordProgression } : {}),
     };
@@ -585,7 +635,15 @@ export class Looper {
     const events: LoopEvent[] = [
       ...playing.flatMap((l) => l.hits.map(({ pad, beat, velocity }) => ({ kind: "pad" as const, pad, beat, velocity }))),
       ...playing.flatMap((l) =>
-        l.notes.map(({ sound, note, beat, length, velocity }) => ({ kind: "note" as const, sound, note, beat, length, velocity })),
+        l.notes.map(({ sound, note, beat, length, velocity }) => ({
+          kind: "note" as const,
+          sound,
+          settings: this.soundOf(l, sound),
+          note,
+          beat,
+          length,
+          velocity,
+        })),
       ),
     ];
     return events.sort((a, b) => a.beat - b.beat);
@@ -608,10 +666,11 @@ export class Looper {
 
     const playing = this.layerList.filter((layer) => this.audible(layer));
     const hits = playing.flatMap((layer) => layer.hits);
-    const notes = playing.flatMap((layer) => layer.notes);
+    const notes = playing.flatMap((layer) => layer.notes.map((note) => ({ note, settings: this.soundOf(layer, note.sound) })));
     if (this.take !== null) {
       hits.push(...this.take.hits);
-      notes.push(...this.take.notes);
+      // The take plays the instruments as they sound now; it keeps that when it becomes a layer.
+      notes.push(...this.take.notes.map((note) => ({ note, settings: this.soundNow(note.sound) })));
     }
 
     const length = this.loopBeats;
@@ -624,11 +683,11 @@ export class Looper {
           events.push({ kind: "pad", pad: hit.pad, beat, velocity: hit.velocity });
         }
       }
-      for (const n of notes) {
+      for (const { note: n, settings } of notes) {
         if (cycle < n.firstCycle) continue;
         const beat = cycle * length + n.beat;
         if (beat >= from && beat < to) {
-          events.push({ kind: "note", sound: n.sound, note: n.note, beat, length: n.length, velocity: n.velocity });
+          events.push({ kind: "note", sound: n.sound, settings, note: n.note, beat, length: n.length, velocity: n.velocity });
         }
       }
     }
@@ -650,7 +709,8 @@ export class Looper {
   /** Adds a layer with the next name, holding `content`, and returns its id. */
   private pushLayer(content: Recording): number {
     const id = this.nextId++;
-    this.layerList.push({ id, name: `Layer ${this.nextNumber++}`, ...content, muted: false, soloed: false });
+    const sounds = layerSounds(undefined, content.notes, this.soundNow);
+    this.layerList.push({ id, name: `Layer ${this.nextNumber++}`, ...content, sounds, muted: false, soloed: false });
     return id;
   }
 
@@ -707,6 +767,7 @@ export class Looper {
       soloed: layer.soloed,
       hits: layer.hits.map((hit) => ({ ...hit, firstCycle: 0 })),
       notes: layer.notes.map((note) => ({ ...note, firstCycle: 0 })),
+      sounds: layerSounds(layer.sounds, layer.notes, this.soundNow),
     }));
   }
 

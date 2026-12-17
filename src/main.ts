@@ -12,7 +12,7 @@ import { fromPreset, layOut, PRESETS, type Slot, slotAt, withSlot } from "./prog
 import { actionForKey, type Action, type Mode } from "./input/keyboard";
 import { cOf, INSTRUMENT_IDS, type InstrumentId, type Patch } from "./instruments";
 import { copyKit, DEFAULT_KIT, type Kit, PAD_BY_CODE, PAD_BY_ID, PAD_ROWS, PADS } from "./kit";
-import { isEmpty, type LoopEvent, Looper, type SavedLoop, type SoundFx, STEPS_PER_BEAT } from "./looper/looper";
+import { isEmpty, type LoopEvent, Looper, type SavedLoop, type SoundFx, STEPS_PER_BEAT, withLayerSounds } from "./looper/looper";
 import { loadChords, loadKey, loadOffset, type MusicalKey, saveChords, saveKey, saveOffset } from "./settings";
 import { cleanSettings } from "./sound";
 import {
@@ -65,8 +65,9 @@ const store = loadProjects(() => firstStore(loadSession(), loadKey()));
 /** The open project. Drums and Piano edit its open block. */
 let project = store.projects[store.current];
 let kit: Kit = project.kit;
-/** The sound each instrument plays and how the player shaped it; notes already recorded follow it too. */
+/** The sound each instrument plays and how the player shaped it; recorded layers keep their own copy. */
 let instruments = project.instruments;
+looper.soundNow = (id) => instruments[id];
 looper.importLoop(project.blocks[project.open].loop);
 looper.bpm = project.bpm;
 
@@ -129,6 +130,7 @@ const view = new View(
       mute: (id) => edit(() => looper.toggleMute(id)),
       solo: (id) => edit(() => looper.toggleSolo(id)),
       remove: (id) => edit(() => looper.deleteLayer(id)),
+      useSoundsNow: (id) => edit(() => looper.useSoundsNow(id)),
       findChords: findChordsFor,
       export: () => void exportWav(),
     },
@@ -327,7 +329,7 @@ function playEvent(out: AudioEngine | Mixer, event: LoopEvent, time: number): vo
   if (event.kind === "click") {
     out.click(event.accent, time);
   } else if (event.kind === "note") {
-    out.playNote(withFx(patchFor(event.sound), event.fx), event.note, time, (event.length * 60) / looper.bpm, event.velocity, event.ramp);
+    out.playNote(withFx(instrumentPatch(event.settings), event.fx), event.note, time, (event.length * 60) / looper.bpm, event.velocity, event.ramp);
   } else {
     const pad = PAD_BY_ID.get(event.pad);
     if (pad) out.playPad(pad, withFx(kit[pad.id], event.fx), { time, velocity: event.velocity });
@@ -492,8 +494,8 @@ function patchFor(id: InstrumentId): Patch {
 }
 
 /**
- * Changes how an instrument sounds, from the next note it plays (recorded
- * ones too). With another sound, the instrument's octave moves only if the
+ * Changes how an instrument sounds, from the next note it plays; layers
+ * already recorded keep the sound they have. With another sound, the instrument's octave moves only if the
  * new sound doesn't go there.
  */
 function changeInstrument(id: InstrumentId, settings: SynthSettings): void {
@@ -735,7 +737,9 @@ function loadBeat(loop: SavedLoop, key: MusicalKey, effects?: BeatEffects): void
   if (!engine || !scheduler || looper.recording) return;
   void engine.ctx.resume();
   const before = effects && currentSends(kit, instruments, effects);
-  looper.replaceLoop(loop, engine.ctx.currentTime, musicalKey, before && (() => setSends(before)));
+  // The beat's layers keep the sounds it sets up, effects included.
+  const sounds = effects ? withSends(kit, instruments, effects).instruments : instruments;
+  looper.replaceLoop(withLayerSounds(loop, sounds), engine.ctx.currentTime, musicalKey, before && (() => setSends(before)));
   setKey(key);
   if (effects) setSends(effects);
   edit(() => {});
@@ -936,7 +940,7 @@ function songEdit(change: () => boolean, undoable = true, mergeKey: string | nul
 /** The song's sounds as they are now: the open block as it's being edited, the rest as saved. */
 function currentSongEvents(exclude?: number) {
   capture();
-  return songEvents(project.song, project.blocks, exclude);
+  return songEvents(project.song, project.blocks, instruments, exclude);
 }
 
 /** After a change, a playing song plays the new version from where it is (or stops when it's empty). */
@@ -1005,7 +1009,7 @@ function recordInSong(range: SongRange): void {
   looper.toggleRecord(now);
   songPlayer.bpm = looper.bpm;
   songPlayer.metronome = false; // the looper clicks, count-in included
-  songPlayer.play(songEvents(project.song, project.blocks, placed.id), range.bar * 4, bars * 4, looper.timeAt(0));
+  songPlayer.play(songEvents(project.song, project.blocks, instruments, placed.id), range.bar * 4, bars * 4, looper.timeAt(0));
   resyncSong();
   edit(() => {});
 }

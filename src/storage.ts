@@ -7,8 +7,16 @@ import { INSTRUMENT_ID_SET, INSTRUMENT_IDS, type InstrumentId, MAX_NOTE, MIN_NOT
 import { copyKit, DEFAULT_KIT, type Kit } from "./kit";
 import { LOOP_BAR_OPTIONS, MAX_BPM, MIN_BPM, MIN_VELOCITY, BEATS_PER_BAR, type LoopBars, type SavedLoop } from "./looper/looper";
 import { cleanSettings, type SoundSettings } from "./sound";
-import { cleanSynthSettings, copyInstruments, DEFAULT_INSTRUMENTS, defaultSynthSettings, type Instruments } from "./synthSettings";
-import { isSynthSound } from "./synthSounds";
+import {
+  cleanSynthSettings,
+  copyInstruments,
+  DEFAULT_INSTRUMENTS,
+  defaultSynthSettings,
+  type Instruments,
+  type LayerSounds,
+  type SynthSettings,
+} from "./synthSettings";
+import { isSynthSound, type SynthSoundId } from "./synthSounds";
 
 const KEY = "keyjam.session.v1";
 
@@ -57,21 +65,39 @@ export function parseInstruments(value: unknown): Instruments {
   if (!isObject(value)) return instruments;
   for (const id of INSTRUMENT_IDS) {
     const saved = value[id];
-    if (!isObject(saved)) continue;
-    const sound = isSynthSound(saved.sound) ? saved.sound : instruments[id].sound;
-    const made = defaultSynthSettings(sound);
-    instruments[id] = cleanSynthSettings(id, {
-      sound,
-      tone: num(saved.tone, made.tone),
-      attack: num(saved.attack, made.attack),
-      release: num(saved.release, made.release),
-      volume: num(saved.volume, made.volume),
-      drive: num(saved.drive, made.drive),
-      reverb: num(saved.reverb, made.reverb),
-      delay: num(saved.delay, made.delay),
-    });
+    if (isObject(saved)) instruments[id] = parseSynthSettings(id, saved, instruments[id].sound);
   }
   return instruments;
+}
+
+/** One instrument's settings, each one checked; `fallback` is the sound when the saved one doesn't exist. */
+function parseSynthSettings(id: InstrumentId, saved: Json, fallback: SynthSoundId): SynthSettings {
+  const sound = isSynthSound(saved.sound) ? saved.sound : fallback;
+  const made = defaultSynthSettings(sound);
+  return cleanSynthSettings(id, {
+    sound,
+    tone: num(saved.tone, made.tone),
+    attack: num(saved.attack, made.attack),
+    release: num(saved.release, made.release),
+    volume: num(saved.volume, made.volume),
+    drive: num(saved.drive, made.drive),
+    reverb: num(saved.reverb, made.reverb),
+    delay: num(saved.delay, made.delay),
+  });
+}
+
+/**
+ * A layer's own sounds, for the instruments its notes use. Layers saved
+ * before they kept sounds have none: they get them when the loop is loaded.
+ */
+function parseLayerSounds(value: unknown, notes: readonly { sound: InstrumentId }[]): LayerSounds | undefined {
+  if (!isObject(value)) return undefined;
+  const sounds: LayerSounds = {};
+  for (const { sound: id } of notes) {
+    const saved = value[id];
+    if (!sounds[id] && isObject(saved)) sounds[id] = parseSynthSettings(id, saved, DEFAULT_INSTRUMENTS[id].sound);
+  }
+  return sounds;
 }
 
 /** The highest N of layers named "Layer N" (a beat's layers have other names), so new names don't repeat. */
@@ -104,12 +130,14 @@ export function parseLoop(value: unknown): SavedLoop | null {
       if (beat < 0 || beat >= loopBeats || length <= 0) return [];
       return [{ sound: n.sound as InstrumentId, note, beat, length: Math.min(length, loopBeats), velocity: velocity(n.velocity) }];
     });
+    const sounds = parseLayerSounds(layer.sounds, notes);
     layers.push({
       name: typeof layer.name === "string" ? layer.name.slice(0, 40) : `Layer ${layers.length + 1}`,
       muted: bool(layer.muted, false),
       soloed: bool(layer.soloed, false),
       hits,
       notes,
+      ...(sounds ? { sounds } : {}),
     });
   }
 

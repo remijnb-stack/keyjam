@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_INSTRUMENTS } from "../synthSettings";
 import { Looper, MIN_VELOCITY, noteSteps, offGrid, type SavedLoop, stepOf } from "./looper";
 
 // At 60 BPM one beat is one second, which keeps the arithmetic readable.
@@ -367,7 +368,7 @@ describe("notes", () => {
     looper.noteOn("key:KeyA", "lead", 60, DOWNBEAT + 1.02);
     looper.noteOff("key:KeyA", DOWNBEAT + 2.48);
     expect(notes(looper, 0, 8)).toEqual([]); // already heard live
-    expect(notes(looper, 8, 16)).toEqual([{ kind: "note", sound: "lead", note: 60, beat: 9, length: 1.5, velocity: 1 }]);
+    expect(notes(looper, 8, 16)).toEqual([{ kind: "note", sound: "lead", settings: DEFAULT_INSTRUMENTS.lead, note: 60, beat: 9, length: 1.5, velocity: 1 }]);
   });
 
   it("keeps the exact start and length when quantize is off, with a shortest length", () => {
@@ -386,7 +387,7 @@ describe("notes", () => {
     const looper = recordingLooper();
     looper.noteOn("a", "lead", 60, DOWNBEAT);
     looper.noteOff("a", DOWNBEAT + 0.05);
-    expect(notes(looper, 8, 16)).toEqual([{ kind: "note", sound: "lead", note: 60, beat: 8, length: 0.25, velocity: 1 }]);
+    expect(notes(looper, 8, 16)).toEqual([{ kind: "note", sound: "lead", settings: DEFAULT_INSTRUMENTS.lead, note: 60, beat: 8, length: 0.25, velocity: 1 }]);
   });
 
   it("plays chords: each key is its own note", () => {
@@ -449,7 +450,7 @@ describe("one pass of the loop, for exporting", () => {
     looper.hit("kick", DOWNBEAT + 4);
     looper.toggleRecord(DOWNBEAT + 5);
     expect(looper.loopEvents()).toEqual([
-      { kind: "note", sound: "bass", note: 36, beat: 1, length: 0.5, velocity: 1 },
+      { kind: "note", sound: "bass", settings: DEFAULT_INSTRUMENTS.bass, note: 36, beat: 1, length: 0.5, velocity: 1 },
       { kind: "pad", pad: "snare", beat: 2, velocity: 1 },
       { kind: "pad", pad: "kick", beat: 4, velocity: 1 },
     ]);
@@ -480,7 +481,7 @@ describe("loading a beat", () => {
     expect(looper.position(10.05)).toEqual({ kind: "loop", beat: 0, cycle: 0 });
     expect(looper.eventsBetween(0, 8)).toEqual([
       { kind: "pad", pad: "kick", beat: 0, velocity: 1 },
-      { kind: "note", sound: "bass", note: 33, beat: 6, length: 1, velocity: 0.8 },
+      { kind: "note", sound: "bass", settings: DEFAULT_INSTRUMENTS.bass, note: 33, beat: 6, length: 1, velocity: 0.8 },
     ]);
   });
 
@@ -637,7 +638,7 @@ describe("drawing notes in the grid", () => {
     looper.togglePlay(0); // beat 0 at 0.05 s
     looper.placeNote(id, "lead", 60, 2, 2);
     expect(looper.eventsBetween(0, 4).filter((e) => e.kind === "note")).toEqual([
-      { kind: "note", sound: "lead", note: 60, beat: 0.5, length: 0.5, velocity: 1 },
+      { kind: "note", sound: "lead", settings: DEFAULT_INSTRUMENTS.lead, note: 60, beat: 0.5, length: 0.5, velocity: 1 },
     ]);
   });
 
@@ -846,5 +847,74 @@ describe("chord progression", () => {
     looper.toggleRecord(0);
     expect(looper.setProgression(pop)).toBe(false);
     expect(looper.progression).toBeNull();
+  });
+});
+
+describe("each layer keeps its own sounds", () => {
+  const organ = { ...DEFAULT_INSTRUMENTS.lead, sound: "organ" as const };
+  const settingsOf = (events: ReturnType<Looper["eventsBetween"]>) =>
+    events.flatMap((e) => (e.kind === "note" ? [e.settings.sound] : []));
+
+  function looperWith(sounds: Record<string, typeof organ>): Looper {
+    const looper = recordingLooper();
+    looper.soundNow = (id) => sounds[id] ?? DEFAULT_INSTRUMENTS[id];
+    return looper;
+  }
+
+  it("keeps the sound an instrument had when its layer was recorded, after the instrument changes", () => {
+    const sounds: Record<string, typeof organ> = {};
+    const looper = looperWith(sounds);
+    looper.noteOn("a", "lead", 60, DOWNBEAT);
+    looper.noteOff("a", DOWNBEAT + 1);
+    looper.toggleRecord(DOWNBEAT + 2); // Layer 1: lead as made
+    sounds.lead = organ;
+    looper.toggleRecord(DOWNBEAT + 2); // a new take, with lead now an organ
+    looper.noteOn("b", "lead", 64, DOWNBEAT + 3);
+    looper.noteOff("b", DOWNBEAT + 4);
+    expect(settingsOf(looper.eventsBetween(8, 12))).toEqual([DEFAULT_INSTRUMENTS.lead.sound, "organ"]);
+    looper.toggleRecord(DOWNBEAT + 5);
+    expect(looper.layers.map((l) => l.sounds.lead?.sound)).toEqual([DEFAULT_INSTRUMENTS.lead.sound, "organ"]);
+    expect(settingsOf(looper.loopEvents())).toEqual([DEFAULT_INSTRUMENTS.lead.sound, "organ"]);
+  });
+
+  it("gives a layer the instruments' sounds of now, as one undo step", () => {
+    const sounds: Record<string, typeof organ> = {};
+    const looper = looperWith(sounds);
+    looper.noteOn("a", "lead", 60, DOWNBEAT);
+    looper.noteOff("a", DOWNBEAT + 1);
+    looper.toggleRecord(DOWNBEAT + 2);
+    const layer = looper.layers[0];
+    expect(looper.soundsChanged(layer)).toBe(false);
+    expect(looper.useSoundsNow(layer.id)).toBe(false);
+    sounds.lead = organ;
+    expect(looper.soundsChanged(layer)).toBe(true);
+    expect(looper.useSoundsNow(layer.id)).toBe(true);
+    expect(looper.layers[0].sounds.lead).toEqual(organ);
+    looper.undo(0);
+    expect(looper.layers[0].sounds.lead).toEqual(DEFAULT_INSTRUMENTS.lead);
+  });
+
+  it("draws a note with the layer's sound for that instrument, or the instrument's sound of now", () => {
+    const { looper, id } = emptyLayer();
+    looper.placeNote(id, "lead", 60, 0, 1);
+    looper.soundNow = (i) => (i === "lead" || i === "bass" ? { ...organ } : DEFAULT_INSTRUMENTS[i]);
+    looper.placeNote(id, "lead", 62, 2, 1);
+    looper.placeNote(id, "bass", 40, 4, 1);
+    expect(looper.layer(id)!.sounds).toEqual({ lead: DEFAULT_INSTRUMENTS.lead, bass: organ });
+  });
+
+  it("saves the sounds of the instruments a layer uses, and fills in missing ones when loading", () => {
+    const { looper, id } = emptyLayer();
+    looper.placeNote(id, "lead", 60, 0, 1);
+    const saved = looper.exportLoop();
+    expect(saved.layers[0].sounds).toEqual({ lead: DEFAULT_INSTRUMENTS.lead });
+
+    const old = { ...saved, layers: saved.layers.map(({ sounds: _, ...layer }) => layer) };
+    const next = new Looper();
+    next.soundNow = () => organ;
+    next.importLoop(old);
+    expect(next.layers[0].sounds).toEqual({ lead: organ });
+    next.importLoop(saved);
+    expect(next.layers[0].sounds).toEqual({ lead: DEFAULT_INSTRUMENTS.lead });
   });
 });

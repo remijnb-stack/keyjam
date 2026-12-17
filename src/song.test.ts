@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SavedLoop } from "./looper/looper";
+import { DEFAULT_INSTRUMENTS } from "./synthSettings";
 import {
   copy,
   emptySong,
@@ -86,7 +87,7 @@ describe("the song's sounds", () => {
   it("repeats a block over the bars it covers, cutting the last pass and its notes at the end", () => {
     const song = emptySong();
     place(song, 7, 0, 2, 2); // bars 3 and 4: song beats 8..16
-    const events = songEvents(song, blocks);
+    const events = songEvents(song, blocks, DEFAULT_INSTRUMENTS);
     const pads = events.filter((e) => e.kind === "pad").map((e) => e.beat);
     expect(pads).toEqual([8, 9, 10, 11, 12, 13, 14, 15]);
     const notes = events.filter((e) => e.kind === "note");
@@ -102,10 +103,10 @@ describe("the song's sounds", () => {
     place(song, 7, 1, 1, 1);
     place(song, 99, 2, 2, 1);
     toggleMute(song, 1);
-    expect(songEvents(song, blocks).filter((e) => e.kind === "pad")).toHaveLength(4);
-    expect(songEvents(song, blocks, a.id)).toEqual([]);
+    expect(songEvents(song, blocks, DEFAULT_INSTRUMENTS).filter((e) => e.kind === "pad")).toHaveLength(4);
+    expect(songEvents(song, blocks, DEFAULT_INSTRUMENTS, a.id)).toEqual([]);
     const muted = { ...kicks, layers: [{ ...kicks.layers[0], muted: true }] };
-    expect(songEvents(song, [{ id: 7, loop: muted }])).toEqual([]);
+    expect(songEvents(song, [{ id: 7, loop: muted }], DEFAULT_INSTRUMENTS)).toEqual([]);
   });
 
   it("reads a saved song back, dropping what doesn't fit or has no block", () => {
@@ -163,12 +164,13 @@ describe("key, volume and fades of a placed block", () => {
     const song = emptySong();
     const p = place(song, 7, 0, 0, 1)!;
     setPlacement(song, p.id, { transpose: -2, volume: 0.5, fadeOut: 2 });
-    const events = songEvents(song, blocks);
+    const events = songEvents(song, blocks, DEFAULT_INSTRUMENTS);
     expect(events.filter((e) => e.kind === "pad").map((e) => e.velocity)).toEqual([0.5, 0.5, 0.5, 0.25]);
     // The note from beat 3 is cut at the end (beat 4) and fades from 0.5 to 0 over it.
     expect(events.find((e) => e.kind === "note")).toEqual({
       kind: "note",
       sound: "bass",
+      settings: DEFAULT_INSTRUMENTS.bass,
       note: 38,
       beat: 3,
       length: 1,
@@ -183,11 +185,11 @@ describe("key, volume and fades of a placed block", () => {
     setPlacement(song, p.id, { pitch: 3, transpose: 2, drive: 0.4, reverb: 2 });
     expect(p).toMatchObject({ pitch: 3, drive: 0.4, reverb: 1, delay: 0 });
     const fx = { pitch: 3, drive: 0.4, reverb: 1, delay: 0 };
-    const events = songEvents(song, blocks);
+    const events = songEvents(song, blocks, DEFAULT_INSTRUMENTS);
     expect(events[0]).toEqual({ kind: "pad", pad: "kick", beat: 0, velocity: 1, fx });
     expect(events.find((e) => e.kind === "note")).toMatchObject({ note: 45, fx });
     setPlacement(song, p.id, { pitch: 0, drive: 0, reverb: 0 });
-    expect(songEvents(song, blocks)[0]).not.toHaveProperty("fx");
+    expect(songEvents(song, blocks, DEFAULT_INSTRUMENTS)[0]).not.toHaveProperty("fx");
   });
 
   it("reads placements from before v3c as made", () => {
@@ -201,7 +203,7 @@ describe("song player", () => {
     const song = emptySong();
     place(song, 7, 0, 0, 1);
     place(song, 7, 1, 2, 1);
-    return songEvents(song, blocks);
+    return songEvents(song, blocks, DEFAULT_INSTRUMENTS);
   };
 
   it("plays the song over and over from the bar it starts at", () => {
@@ -237,5 +239,26 @@ describe("song player", () => {
     player.setBpm(120, now);
     expect(player.beatAt(now)).toBeCloseTo(2);
     expect(player.timeAt(4) - now).toBeCloseTo(1);
+  });
+});
+
+describe("sounds in the song", () => {
+  it("plays each note with its layer's sound, and the instrument's only for a layer without one", () => {
+    const organ = { ...DEFAULT_INSTRUMENTS.bass, sound: "organ" as const };
+    const loop = (sounds?: SavedLoop["layers"][number]["sounds"]): SavedLoop => ({
+      bpm: 120,
+      bars: 1,
+      quantize: true,
+      metronome: false,
+      nextNumber: 2,
+      layers: [
+        { name: "Bass", muted: false, soloed: false, hits: [], notes: [{ sound: "bass", note: 40, beat: 0, length: 1, velocity: 1 }], ...(sounds ? { sounds } : {}) },
+      ],
+    });
+    const song = emptySong();
+    place(song, 1, 0, 0, 1);
+    place(song, 2, 1, 0, 1);
+    const events = songEvents(song, [{ id: 1, loop: loop({ bass: organ }) }, { id: 2, loop: loop() }], DEFAULT_INSTRUMENTS);
+    expect(events.map((e) => e.kind === "note" && e.settings.sound)).toEqual(["organ", DEFAULT_INSTRUMENTS.bass.sound]);
   });
 });

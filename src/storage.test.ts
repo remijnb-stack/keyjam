@@ -184,4 +184,16 @@ describe("saving and loading", () => {
   it("gives sessions saved before the instrument settings the instruments as made", () => {
     expect(parseSession(JSON.stringify({ kit: {} })).instruments).toEqual(DEFAULT_INSTRUMENTS);
   });
+
+  it("keeps a layer's sounds for the instruments its notes use, each one checked", () => {
+    const note = { sound: "lead", note: 60, beat: 0, length: 1, velocity: 1 };
+    const loop = parseLoop({
+      layers: [
+        { name: "A", hits: [], notes: [note], sounds: { lead: { sound: "organ", tone: 9 }, bass: { sound: "organ" } } },
+        { name: "B", hits: [], notes: [note] },
+      ],
+    });
+    expect(loop?.layers[0].sounds).toEqual({ lead: { ...DEFAULT_INSTRUMENTS.organ, tone: 1 } });
+    expect(loop?.layers[1]).not.toHaveProperty("sounds");
+  });
 });

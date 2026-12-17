@@ -10,7 +10,7 @@
 import { copyKit, DEFAULT_KIT, type Kit } from "./kit";
 import { type MusicalKey, parseKey } from "./settings";
 import type { SavedLoop } from "./looper/looper";
-import { MAX_BPM, MIN_BPM } from "./looper/looper";
+import { MAX_BPM, MIN_BPM, withLayerSounds } from "./looper/looper";
 import { cleanName } from "./myBeats";
 import { DEFAULT_KEY } from "./scales";
 import { emptySong, parseSong, removeBlockFrom, type Song } from "./song";
@@ -94,7 +94,8 @@ export function newProject(name: string, bpm = DEFAULT_BPM): Project {
  */
 export function firstStore(session: Session, key: MusicalKey): ProjectStore {
   const bpm = session.loop?.bpm ?? DEFAULT_BPM;
-  const block: Block = { id: 1, name: "Block 1", loop: session.loop ?? emptyLoop(bpm), key: { ...key } };
+  const loop = session.loop ? withLayerSounds(session.loop, session.instruments) : emptyLoop(bpm);
+  const block: Block = { id: 1, name: "Block 1", loop, key: { ...key } };
   const project: Project = {
     name: "My project",
     bpm,
@@ -179,7 +180,10 @@ function parseProject(value: unknown): Project | null {
   if (blocks.length === 0) blocks.push(emptyBlock(1, "Block 1", bpm));
   const open = typeof value.open === "number" && Number.isInteger(value.open) && blocks[value.open] ? value.open : 0;
   const song = parseSong(value.song, new Set(blocks.map((b) => b.id)));
-  return { name, bpm, kit: parseKit(value.kit), instruments: parseInstruments(value.instruments), blocks, open, song };
+  const instruments = parseInstruments(value.instruments);
+  // Layers saved before they kept their own sounds keep the ones they play now.
+  for (const block of blocks) block.loop = withLayerSounds(block.loop, instruments);
+  return { name, bpm, kit: parseKit(value.kit), instruments, blocks, open, song };
 }
 
 /** Projects from stored text; with nothing usable, `fallback` makes the first one. */

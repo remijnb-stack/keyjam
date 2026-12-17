@@ -1,8 +1,8 @@
 // How the player has set up each instrument in piano mode: the sound it
 // plays, and its Tone, Attack, Release, Volume, Drive, Reverb and Delay.
 // Pure, so the mapping from settings to a synth patch can be tested. Like a
-// pad's sound, the settings belong to the instrument, so notes already
-// recorded follow them.
+// pad's sound, the settings belong to the instrument; a layer keeps a copy of
+// them for the notes it holds (LayerSounds), so recorded notes keep their sound.
 
 import { INSTRUMENT_IDS, type InstrumentId, type Patch, type SoundRole } from "./instruments";
 import { isSynthSound, madeSound, SYNTH_SOUNDS, type SynthSoundId } from "./synthSounds";
@@ -28,6 +28,27 @@ export interface SynthSettings {
 
 /** Every instrument's settings, by instrument. */
 export type Instruments = Record<InstrumentId, SynthSettings>;
+
+/**
+ * The sounds a layer plays, by instrument, as they were when its notes went
+ * in: changing an instrument afterwards leaves them as they are.
+ */
+export type LayerSounds = Partial<Instruments>;
+
+/**
+ * A layer's sounds for the instruments its notes use: the ones it has, and
+ * `now` (the instrument's sound at this moment) for any it doesn't have yet.
+ * Sounds of instruments it no longer uses are left out.
+ */
+export function layerSounds(
+  sounds: LayerSounds | undefined,
+  notes: readonly { sound: InstrumentId }[],
+  now: (id: InstrumentId) => SynthSettings,
+): LayerSounds {
+  const kept: LayerSounds = {};
+  for (const { sound } of notes) kept[sound] ??= { ...(sounds?.[sound] ?? now(sound)) };
+  return kept;
+}
 
 export const ATTACK_RANGE = { min: 0.002, max: 2 };
 export const RELEASE_RANGE = { min: 0.02, max: 4 };
