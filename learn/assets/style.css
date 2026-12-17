@@ -7,6 +7,7 @@
   --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 * { box-sizing: border-box; }
+:root { color-scheme: light; }
 html { background: var(--paper); color: var(--ink); }
 body { font-family: var(--serif); font-size: 1.15rem; line-height: 1.6; max-width: 46rem; margin: 0 auto; padding: 3rem 1.5rem 5rem; }
 h1 { font-weight: 400; font-size: 2.3rem; line-height: 1.15; margin: 0 0 .3rem; }
@@ -19,7 +20,7 @@ a { color: var(--accent); }
 .win { border-left: 3px solid var(--accent); padding: .3rem 0 .3rem 1rem; margin: 1.5rem 0; }
 .note { font-size: .95rem; color: var(--muted); }
 .cite { font-size: .8em; vertical-align: super; }
-kbd { font-family: var(--sans); font-size: .8em; border: 1px solid #cfc7b8; border-bottom-width: 2px; border-radius: 4px; padding: 0 .35em; background: #fff; white-space: nowrap; }
+kbd { color: var(--ink); font-family: var(--sans); font-size: .8em; border: 1px solid #cfc7b8; border-bottom-width: 2px; border-radius: 4px; padding: 0 .35em; background: #fff; white-space: nowrap; }
 ol.steps { padding-left: 1.4rem; }
 ol.steps > li { margin-bottom: .8rem; }
 ol.steps > li::marker { font-family: var(--sans); color: var(--accent); font-weight: 600; }
@@ -29,7 +30,7 @@ table { border-collapse: collapse; font-size: 1rem; margin: 1rem 0; }
 th, td { text-align: left; padding: .35rem .8rem .35rem 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
 th { font-family: var(--sans); font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 nav.pager { font-family: var(--sans); font-size: .85rem; margin-top: 3rem; display: flex; justify-content: space-between; border-top: 1px solid var(--rule); padding-top: 1rem; }
-button { font-family: var(--sans); font-size: .9rem; border: 1px solid #cfc7b8; background: #fff; border-radius: 6px; padding: .35rem .8rem; cursor: pointer; }
+button { color: var(--ink); font-family: var(--sans); font-size: .9rem; border: 1px solid #cfc7b8; background: #fff; border-radius: 6px; padding: .35rem .8rem; cursor: pointer; }
 button:hover { border-color: var(--ink); }
 button.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 
