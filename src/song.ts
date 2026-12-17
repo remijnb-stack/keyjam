@@ -7,6 +7,7 @@
 // Positions are in beats from the start of the song ("song beats"), four per bar.
 
 import { BEATS_PER_BAR, type LoopEvent, type SavedLoop, type SoundFx } from "./looper/looper";
+import type { Instruments } from "./synthSettings";
 
 export const SONG_BARS = 16;
 export const TRACK_COUNT = 4;
@@ -202,9 +203,15 @@ export function recordLength(bar: number, dragged: number): number {
  * an audible track, repeated over the bars it covers. Notes stop at the end of
  * their placement and move with its key; everything follows its volume and
  * fades (a note that spans part of a fade gets a ramp). `exclude` leaves one
- * placement out (the one being recorded, which the looper plays).
+ * placement out (the one being recorded, which the looper plays). A note plays
+ * its layer's sound; `instruments` is only for a layer that has none yet.
  */
-export function songEvents(song: Song, blocks: readonly { id: number; loop: SavedLoop }[], exclude?: number): LoopEvent[] {
+export function songEvents(
+  song: Song,
+  blocks: readonly { id: number; loop: SavedLoop }[],
+  instruments: Instruments,
+  exclude?: number,
+): LoopEvent[] {
   const events: LoopEvent[] = [];
   for (const p of song.placements) {
     if (p.id === exclude || !trackAudible(song, p.track)) continue;
@@ -226,6 +233,7 @@ export function songEvents(song: Song, blocks: readonly { id: number; loop: Save
           if (beat < end && velocity > 0) events.push(withFx({ kind: "pad", pad: hit.pad, beat, velocity }));
         }
         for (const n of layer.notes) {
+          const settings = layer.sounds?.[n.sound] ?? instruments[n.sound];
           const beat = offset + n.beat;
           const note = n.note + p.transpose + p.pitch;
           if (beat >= end || note < 0 || note > 127) continue;
@@ -237,8 +245,8 @@ export function songEvents(song: Song, blocks: readonly { id: number; loop: Save
           events.push(
             withFx(
               from === to
-                ? { kind: "note", sound: n.sound, note, beat, length, velocity: velocity * from }
-                : { kind: "note", sound: n.sound, note, beat, length, velocity, ramp: { from, to } },
+                ? { kind: "note", sound: n.sound, settings, note, beat, length, velocity: velocity * from }
+                : { kind: "note", sound: n.sound, settings, note, beat, length, velocity, ramp: { from, to } },
             ),
           );
         }

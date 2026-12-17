@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_KIT } from "./kit";
+import { DEFAULT_INSTRUMENTS } from "./synthSettings";
 import { Looper } from "./looper/looper";
 import {
   addBlock,
@@ -53,6 +54,19 @@ describe("projects", () => {
     expect(project).toMatchObject({ name: "My project", bpm: 100, open: 0 });
     expect(project.kit).toBe(session.kit);
     expect(project.blocks[0]).toEqual({ id: 1, name: "Block 1", loop: session.loop, key: G_MAJOR });
+  });
+
+  it("gives layers from before they kept sounds the sounds their instruments play now", () => {
+    const organ = { ...DEFAULT_INSTRUMENTS.bass, sound: "organ" as const };
+    const old = recordedLoop();
+    for (const layer of old.layers) delete layer.sounds;
+    const session = { ...parseSession(null), loop: old, instruments: { ...DEFAULT_INSTRUMENTS, bass: organ } };
+    expect(firstStore(session, G_MAJOR).projects[0].blocks[0].loop.layers[0].sounds).toEqual({ bass: organ });
+
+    const project = { ...newProject("Old"), instruments: session.instruments };
+    project.blocks[0].loop = old;
+    const read = parseProjects(JSON.stringify({ projects: [project], current: 0 }), fallback);
+    expect(read.projects[0].blocks[0].loop.layers[0].sounds).toEqual({ bass: organ });
   });
 
   it("with no loop from before, the first block is empty", () => {

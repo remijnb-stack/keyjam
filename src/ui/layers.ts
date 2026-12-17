@@ -1,18 +1,22 @@
 // The Layers side bar: a card per layer with a mini timeline of its hits and
-// notes, and mute, solo and delete buttons (and ♫, find chords, on a layer with notes). Clicking a card opens it in the
+// notes, and mute, solo and delete buttons (and ♫, find chords, on a layer with notes). A layer with notes
+// names the sounds it keeps, with ↻ to take the instruments' sounds of now. Clicking a card opens it in the
 // editor. + Layer adds an empty layer to fill in the editor; the WAV button
 // exports the loop.
 
 import type { InstrumentId, SoundRole } from "../instruments";
 import { PAD_BY_ID, type PadRow } from "../kit";
-import type { Looper, Recording } from "../looper/looper";
+import type { Layer, Looper, Recording } from "../looper/looper";
 import { DEFAULT_INSTRUMENTS, instrumentRoles } from "../synthSettings";
+import { SYNTH_SOUNDS } from "../synthSounds";
 import { button, h, keysOrTouch } from "./dom";
 
 export interface LayerHandlers {
   mute(id: number): void;
   solo(id: number): void;
   remove(id: number): void;
+  /** Give the layer the sounds its instruments have now. */
+  useSoundsNow(id: number): void;
   /** Find chords for the layer's notes: they become the block's chord guide. */
   findChords(id: number): void;
   open(id: number): void;
@@ -65,6 +69,29 @@ function miniTimeline(
   return { el, playhead };
 }
 
+/** The roles of a layer's own sounds, to color its notes; `fallback` for an instrument it has no sound for. */
+function layerRoles(layer: Layer, fallback: Record<InstrumentId, SoundRole>): Record<InstrumentId, SoundRole> {
+  const roles = { ...fallback };
+  for (const [id, settings] of Object.entries(layer.sounds)) if (settings) roles[id as InstrumentId] = SYNTH_SOUNDS[settings.sound].role;
+  return roles;
+}
+
+/** The sounds a layer with notes keeps, and ↻ when its instruments sound different now. */
+function soundLine(layer: Layer, changed: boolean, useNow: () => void): HTMLElement[] {
+  const names = [...new Set(Object.values(layer.sounds).flatMap((s) => (s ? [SYNTH_SOUNDS[s.sound].name] : [])))];
+  if (names.length === 0) return [];
+  return [
+    h(
+      "div",
+      { class: "layer-sounds" },
+      h("span", { class: "layer-sound-names", title: "The sounds this layer keeps, whatever the instruments play now" }, names.join(" · ")),
+      ...(changed
+        ? [button("↻", "Use the sounds the instruments have now in this layer (Ctrl+Z goes back)", useNow, "small use-sounds-now")]
+        : []),
+    ),
+  ];
+}
+
 export class LayersPanel {
   readonly el: HTMLElement;
   private readonly list: HTMLElement;
@@ -100,7 +127,7 @@ export class LayersPanel {
     this.playheads = [];
 
     for (const layer of looper.layers) {
-      const { el: mini, playhead } = miniTimeline(layer, looper.loopBeats, this.roles);
+      const { el: mini, playhead } = miniTimeline(layer, looper.loopBeats, layerRoles(layer, this.roles));
       this.playheads.push(playhead);
       const audible = looper.audible(layer);
       const card = h(
@@ -125,6 +152,7 @@ export class LayersPanel {
             button("✕", "Delete layer (Ctrl+Z brings it back)", () => this.handlers.remove(layer.id), "small"),
           ),
         ),
+        ...soundLine(layer, looper.soundsChanged(layer), () => this.handlers.useSoundsNow(layer.id)),
         mini,
       );
       card.addEventListener("click", () => this.handlers.open(layer.id));
