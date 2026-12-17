@@ -8,7 +8,10 @@
 //     target: { kick: [1, 11], snare: [5, 13] }, // optioneel: controleer tegen dit doel
 //     editable: true,                          // klikken zet stappen aan/uit
 //     click: true,                             // metronoomtik op elke tel
-//   });
+//     bars: 2,                                 // 1 (standaard) of 2 maten; stappen lopen dan 1–32
+//     soft: { snare: [8] },                    // stappen die zacht klinken (ghost notes)
+//     dynamics: true,                          // klikken wisselt: uit → hard → zacht → uit
+//   });                                        // target mag ook targetSoft hebben
 (function () {
   const ROWS = {
     kick: { label: "Kick", key: "Z" },
@@ -36,14 +39,16 @@
     s.buffer = noiseBuf;
     return s;
   }
+  let vel = 1; // volume van de hit die nu gemaakt wordt
   function env(c, t, peak, decay) {
+    peak *= vel;
     const g = c.createGain();
     g.gain.setValueAtTime(peak, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + decay);
     g.connect(c.destination);
     return g;
   }
-  const VOICES = {
+  const RAW = {
     kick(c, t) {
       const o = c.createOscillator();
       o.frequency.setValueAtTime(140, t);
@@ -89,36 +94,59 @@
     },
   };
 
+  const VOICES = {};
+  Object.keys(RAW).forEach((k) => (VOICES[k] = (c, t, v) => {
+    vel = k === "click" ? 1 : (v ?? 1);
+    RAW[k](c, t, k === "click" ? v : undefined);
+    vel = 1;
+  }));
+
   function mount(el, opts) {
     const bpm = opts.bpm || 90;
     const rows = opts.rows || ["hat", "snare", "kick"];
+    const bars = opts.bars || 1;
+    const N = 16 * bars;
+    // state[r]: Map stap → "X" (hard) of "o" (zacht)
     const state = {};
-    rows.forEach((r) => (state[r] = new Set((opts.pattern && opts.pattern[r]) || [])));
+    rows.forEach((r) => {
+      state[r] = new Map();
+      ((opts.pattern && opts.pattern[r]) || []).forEach((s) => state[r].set(s, "X"));
+      ((opts.soft && opts.soft[r]) || []).forEach((s) => state[r].set(s, "o"));
+    });
     let click = !!opts.click;
 
     el.classList.add("groove");
     if (opts.editable) el.classList.add("edit");
     const head = document.createElement("div");
     head.className = "row head";
-    head.innerHTML = "<span></span>" + COUNT.map((c, i) => `<span class="${i % 4 === 0 ? "beat" : ""}">${c}</span>`).join("");
+    head.style.gridTemplateColumns = `4.5rem repeat(${N}, 1fr)`;
+    head.innerHTML = "<span></span>" + Array.from({ length: N }, (_, i) => {
+      const c = COUNT[i % 16];
+      const label = bars > 1 && i % 16 === 0 ? `${i / 16 + 1}.1` : c;
+      return `<span class="${i % 4 === 0 ? "beat" : ""}">${bars > 1 && i % 4 !== 0 ? "" : label}</span>`;
+    }).join("");
     el.appendChild(head);
 
     const cells = {};
     rows.forEach((r) => {
       const row = document.createElement("div");
       row.className = "row";
+      row.style.gridTemplateColumns = `4.5rem repeat(${N}, 1fr)`;
       const info = ROWS[r];
       row.innerHTML = `<span class="label">${info.label}<kbd>${info.key}</kbd></span>`;
       cells[r] = [];
-      for (let s = 1; s <= 16; s++) {
+      for (let s = 1; s <= N; s++) {
         const b = document.createElement("button");
-        b.className = "cell" + ((s - 1) % 4 === 0 ? " down" : "");
+        b.className = "cell" + ((s - 1) % 4 === 0 ? " down" : "") + (bars > 1 && s === 17 ? " bar" : "");
         b.dataset.v = r;
-        b.setAttribute("aria-label", `${info.label} stap ${s} (${COUNT[s - 1]})`);
+        b.setAttribute("aria-label", `${info.label} stap ${s} (${COUNT[(s - 1) % 16]})`);
         if (opts.editable) {
           b.addEventListener("click", () => {
-            if (state[r].has(s)) state[r].delete(s);
-            else { state[r].add(s); VOICES[r](audio(), audio().currentTime); }
+            const cur = state[r].get(s);
+            let nxt = cur ? null : "X";
+            if (opts.dynamics && cur === "X") nxt = "o";
+            if (nxt) { state[r].set(s, nxt); VOICES[r](audio(), audio().currentTime, nxt === "o" ? 0.3 : 1); }
+            else state[r].delete(s);
             paint(); clearCheck();
           });
         } else b.tabIndex = -1;
@@ -157,7 +185,10 @@
     el.appendChild(result);
 
     function paint() {
-      rows.forEach((r) => cells[r].forEach((b, i) => b.classList.toggle("on", state[r].has(i + 1))));
+      rows.forEach((r) => cells[r].forEach((b, i) => {
+        b.classList.toggle("on", state[r].has(i + 1));
+        b.classList.toggle("soft", state[r].get(i + 1) === "o");
+      }));
     }
     function clearCheck() {
       rows.forEach((r) => cells[r].forEach((b) => b.classList.remove("miss", "extra")));
@@ -168,10 +199,15 @@
         clearCheck();
         let wrong = 0;
         rows.forEach((r) => {
-          const want = new Set(opts.target[r] || []);
-          for (let s = 1; s <= 16; s++) {
-            if (want.has(s) && !state[r].has(s)) { cells[r][s - 1].classList.add("miss"); wrong++; }
-            if (!want.has(s) && state[r].has(s)) { cells[r][s - 1].classList.add("extra"); wrong++; }
+          const want = new Map();
+          (opts.target[r] || []).forEach((s) => want.set(s, "X"));
+          ((opts.targetSoft && opts.targetSoft[r]) || []).forEach((s) => want.set(s, "o"));
+          const strict = !!opts.dynamics;
+          for (let s = 1; s <= N; s++) {
+            const w = want.get(s), h = state[r].get(s);
+            if (w && !h) { cells[r][s - 1].classList.add("miss"); wrong++; }
+            else if (!w && h) { cells[r][s - 1].classList.add("extra"); wrong++; }
+            else if (w && h && strict && w !== h) { cells[r][s - 1].classList.add("miss"); wrong++; }
           }
         });
         if (wrong === 0) { result.textContent = opts.okText || "Klopt precies. Luister er nog eens naar."; result.className = "result ok"; }
@@ -187,13 +223,13 @@
       const c = audio();
       while (next < c.currentTime + 0.1) {
         const s = step + 1;
-        rows.forEach((r) => state[r].has(s) && VOICES[r](c, next));
-        if (click && step % 4 === 0) VOICES.click(c, next, step === 0);
+        rows.forEach((r) => state[r].has(s) && VOICES[r](c, next, state[r].get(s) === "o" ? 0.3 : 1));
+        if (click && step % 4 === 0) VOICES.click(c, next, step % 16 === 0);
         const at = next, idx = step;
         setTimeout(() => {
           rows.forEach((r) => cells[r].forEach((b, i) => b.classList.toggle("now", i === idx)));
         }, Math.max(0, (at - c.currentTime) * 1000));
-        next += stepDur; step = (step + 1) % 16;
+        next += stepDur; step = (step + 1) % N;
       }
     }
     function stop() {

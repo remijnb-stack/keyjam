@@ -69,3 +69,6 @@ button.primary { background: var(--ink); color: var(--paper); border-color: var(
   button, .controls, .ask, nav.pager { display: none !important; }
   a { color: inherit; }
 }
+.groove .cell.on.soft { opacity: .45; }
+.groove .cell.bar { margin-left: 4px; }
+.groove .row.head span { font-size: .65rem; }

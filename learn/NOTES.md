@@ -12,8 +12,8 @@
   verwijs niet naar andere software.
 
 ## Lesplan (ruw, bijsturen op basis van learning records)
-1. Hip-hop groove bij 90 BPM: kick, snare, hi-hat in lagen (metronoom, quantize, layer-editor). ← les 1
-2. Groove aanpassen: hits verschuiven en dynamiek (luid/zacht) in de layer-editor; mute/solo om te horen wat een laag doet.
+1. Hip-hop groove bij 90 BPM: kick, snare, hi-hat in lagen (metronoom, quantize, layer-editor). ✓
+2. Dynamiek, ghost notes en een aanloop in maat 2 (loop van 2 maten, volume slepen). ← les 2
 3. House: four-on-the-floor bij 124 BPM, vergelijken met hip-hop (eerste stijlverschil horen).
 4. Bas die de kick volgt (piano, toonsoort A mineur pentatonisch).
 5. Akkoorden: Chord guide en Follow.
